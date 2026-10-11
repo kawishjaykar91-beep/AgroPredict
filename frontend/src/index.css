@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: #fbfbfa;
+    color: #19221d;
+  }
+
+  .dark body {
+    background-color: #0e1411;
+    color: #e2e8e4;
+  }
+}
+
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  vertical-align: middle;
+}
+
+/* Minimalist product scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f3ee;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: #111814;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d4d9cf;
+  border-radius: 3px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #27342d;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b5beb0;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3a4b41;
+}
