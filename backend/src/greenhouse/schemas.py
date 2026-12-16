@@ -33,6 +33,8 @@ SensorType = Literal[
     "rain_detected",        # Rain sensor — binary 0/1 (0=dry, 1=rain)
     "water_level_pct",      # Water-level sensor — calibrated 0-100 %
     "rainfall_mm",          # Simulated rainfall in mm
+    "rain_raw",             # Rain sensor — raw ADC reading
+    "water_level_raw",      # Water-level sensor — raw ADC reading
 ]
 
 # Source of a reading — determines provenance
@@ -43,6 +45,9 @@ ReadingKind = Literal["measured", "simulated", "observed", "forecast", "estimate
 
 # Data-quality indicator
 ReadingQuality = Literal["good", "uncertain", "stale", "missing"]
+
+# Sensor measurement provenance status
+SensorMeasurementStatus = Literal["available", "unrecorded_mcu_clock", "clock_skew_detected", "not_applicable"]
 
 ActuatorId = Literal["fan", "pump", "light"]
 Severity = Literal["warning", "critical"]
@@ -79,6 +84,9 @@ class ReadingIn(BaseModel):
     quality: ReadingQuality = "good"
     is_simulated: bool = False
     owner_id: int | None = None
+    ingested_at: datetime | None = None
+    sensor_measurement_time: datetime | None = None
+    sensor_measurement_status: SensorMeasurementStatus | None = None
 
     @field_validator("timestamp", "retrieved_at")
     @classmethod
@@ -89,6 +97,15 @@ class ReadingIn(BaseModel):
         now_utc_naive = datetime.now(UTC).replace(tzinfo=None)
         if value > now_utc_naive + timedelta(minutes=5):
             raise ValueError("timestamp must not be more than 5 minutes in the future")
+        return value
+
+    @field_validator("ingested_at", "sensor_measurement_time")
+    @classmethod
+    def _validate_provenance_timestamps(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return value
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
         return value
 
 
@@ -110,8 +127,11 @@ class ReadingOut(BaseModel):
     quality: ReadingQuality
     is_simulated: bool
     owner_id: int | None = None
+    ingested_at: datetime | None = None
+    sensor_measurement_time: datetime | None = None
+    sensor_measurement_status: SensorMeasurementStatus | None = None
 
-    @field_serializer("timestamp", "created_at", "retrieved_at")
+    @field_serializer("timestamp", "created_at", "retrieved_at", "ingested_at", "sensor_measurement_time")
     def _serialize_datetime(self, dt: datetime | None) -> str | None:
         if dt is None:
             return None
@@ -293,6 +313,44 @@ class RiskFactor(BaseModel):
     source: str | None = None
 
 
+class DiseaseSolutionItemOut(BaseModel):
+    """One documented management practice or solution option."""
+
+    title: str
+    description: str
+    cost_category: Literal["low", "moderate", "high"]
+    expected_benefit: str
+    limitations: str
+    timing: Literal["preventive", "scouting_and_intervention", "curative_support"]
+    suitable_stages: list[str]
+    reference_source: str
+
+
+class DiseaseSolutionCategoriesOut(BaseModel):
+    """Four solution tiers for disease management."""
+
+    low_cost: list[DiseaseSolutionItemOut]
+    organic_biological: list[DiseaseSolutionItemOut]
+    chemical: list[DiseaseSolutionItemOut]
+    advanced_professional: list[DiseaseSolutionItemOut]
+
+
+class DiseaseManagementOut(BaseModel):
+    """Structured disease management guide and solution tiers."""
+
+    disease: str
+    crop: CropId
+    pathogen: str
+    overview: str
+    favorable_conditions: str
+    scouting_symptoms: list[str]
+    preventive_management: str
+    recommended_approaches: str
+    when_to_investigate: str
+    solutions: DiseaseSolutionCategoriesOut
+    uncertainty_disclosure: str
+
+
 class DiseaseRiskOut(BaseModel):
     """Risk assessment for one disease."""
 
@@ -306,6 +364,8 @@ class DiseaseRiskOut(BaseModel):
     assessed_at: datetime
     engine: str = "rules_v1"
     horizon: str = "current"  # "current" | "24h" | "48h" | "72h"
+    suitability_score: float | None = None  # 0.0 to 100.0% suitability
+    management: DiseaseManagementOut | None = None
 
 
 class DataProvenance(BaseModel):
@@ -335,6 +395,17 @@ class CropRiskSummaryOut(BaseModel):
     diseases: list[DiseaseRiskOut]
     irrigation_advice: str
     water_stress: str  # "none" | "mild" | "moderate" | "severe"
+    heat_stress: str = "optimal"  # "optimal" | "mild_heat_stress" | "severe_heat_stress" | "lethal_heat_shock" | "cold_stress" | "frost_risk"
+    heat_stress_detail: str | None = None
+    vpd_kpa: float | None = None
+    vpd_status: str | None = None
+    vpd_detail: str | None = None
+    vpd_source: str | None = None
+    vpd_temp_c: float | None = None
+    vpd_temp_source: str | None = None
+    vpd_rh_pct: float | None = None
+    vpd_rh_source: str | None = None
+    microclimate_delta_c: float | None = None
     data_freshness: str
     missing_inputs: list[str]
     data_provenance: list[DataProvenance] = []
@@ -458,3 +529,208 @@ class HealthOut(BaseModel):
     uptime_seconds: float
     demo_mode: bool = False
     simulator_active: bool = False
+    serial: SerialStatusOut | None = None
+
+
+# ---------------------------------------------------------------------------
+# Serial Bridge Status
+# ---------------------------------------------------------------------------
+
+
+class SerialStatusOut(BaseModel):
+    """Runtime status of the ESP32 USB serial bridge."""
+
+    enabled: bool
+    port: str
+    baud_rate: int
+    connected: bool
+    status: Literal["connected", "disconnected", "port_busy", "reconnecting", "disabled"]
+    error: str | None = None
+    last_reading_time: datetime | None = None
+    readings_count: int = 0
+
+    @field_serializer("last_reading_time")
+    def _serialize_datetime(self, dt: datetime | None) -> str | None:
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt.isoformat().replace("+00:00", "Z")
+
+
+# ---------------------------------------------------------------------------
+# Irrigation & Evapotranspiration
+# ---------------------------------------------------------------------------
+
+
+class DailyIrrigationForecast(BaseModel):
+    date: str
+    et0_mm: float
+    kc: float
+    etc_mm: float
+    precipitation_mm: float
+    effective_precip_mm: float
+    net_water_demand_mm: float
+
+
+class IrrigationAdvisoryOut(BaseModel):
+    """Actionable irrigation intelligence combining FAO-56 ETc and local sensor data."""
+
+    crop_id: str
+    crop_name: str
+    growth_stage: str
+    kc: float
+    et0_today_mm: float
+    etc_today_mm: float
+    precipitation_today_mm: float
+    net_water_demand_today_mm: float
+    forecast_et0_3day_mm: float
+    forecast_etc_3day_mm: float
+    forecast_net_water_demand_3day_mm: float
+    et0_source: str = "open-meteo-fao56"
+    soil_moisture_pct: float | None = None
+    soil_moisture_timestamp: str | None = None
+    soil_moisture_source: str = "unavailable"
+    optimal_soil_moisture_min: float
+    optimal_soil_moisture_max: float
+    moisture_status: Literal["optimal", "mild_deficit", "severe_deficit", "saturated", "unavailable"]
+    moisture_detail: str
+    irrigation_recommended: bool
+    urgency: Literal["none", "low", "medium", "high"]
+    advisory_message: str
+    forecast_days: list[DailyIrrigationForecast] = []
+    citations: str
+    scientific_notes: str
+
+
+# ---------------------------------------------------------------------------
+# AI Insights & Chatbot (Phases 2 & 3)
+# ---------------------------------------------------------------------------
+
+ApprovedGeminiModel = Literal["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+
+
+class AiModelUsageInfoOut(BaseModel):
+    id: str
+    display_name: str
+    badge: str
+    intended_for: str
+    usage_today: int
+    quota_errors_today: int
+    last_quota_error_at: str | None = None
+    usage_note: str
+
+
+class AiProviderStatusOut(BaseModel):
+    provider: str
+    model: str
+    available: bool
+    reason: str | None = None
+    approved_models: list[AiModelUsageInfoOut] = []
+    quota_disclaimer: str = (
+        "Counts reflect application-tracked requests sent today (UTC). "
+        "Official Google Gemini quota limits vary by account/API key and are not queried directly."
+    )
+
+
+class AiInsightsRequestIn(BaseModel):
+    crop_id: CropId | None = None
+    growth_stage: str | None = Field(default=None, max_length=64)
+    field_id: str = Field(default="default", max_length=64)
+    focus: Literal["all", "environment", "crop_health", "forecast", "water_management"] = "all"
+    model: ApprovedGeminiModel | None = None
+
+
+class AiInsightsOut(BaseModel):
+    status: Literal["generated", "unavailable", "error"]
+    ai_available: bool
+    provider: str
+    model: str
+    error: str | None = None
+    error_code: str | None = None
+    crop_id: str
+    growth_stage: str
+    focus: str
+    generated_at: str
+    environmental_insight: str | None = None
+    crop_health_insight: str | None = None
+    forecast_insight: str | None = None
+    water_management_insight: str | None = None
+    key_takeaways: list[str] = []
+    deterministic_facts: list[str] = []
+    data_provenance_notes: list[str] = []
+    missing_or_stale_warnings: list[str] = []
+
+
+class AiConversationCreateIn(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    crop_id: CropId = "wheat"
+    growth_stage: str = Field(default="vegetative", max_length=64)
+    field_id: str = Field(default="default", max_length=64)
+
+
+class AiConversationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    crop_id: str
+    growth_stage: str
+    field_id: str
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("created_at", "updated_at")
+    def _serialize_datetime(self, dt: datetime) -> str:
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt.isoformat().replace("+00:00", "Z")
+
+
+class AiChatTransparencyOut(BaseModel):
+    sources_used: list[str] = []
+    time_period: str = ""
+    data_classifications: list[str] = []
+    assumptions_and_missing: list[str] = []
+    ai_available: bool = False
+    ai_status: str = "unavailable"
+    provider: str = "none"
+    model: str = ""
+    model_display_name: str = ""
+    error: str | None = None
+    error_code: str | None = None
+
+
+class AiMessageOut(BaseModel):
+    id: int
+    conversation_id: int
+    role: Literal["user", "assistant"]
+    content: str
+    transparency: AiChatTransparencyOut | None = None
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def _serialize_datetime(self, dt: datetime) -> str:
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt.isoformat().replace("+00:00", "Z")
+
+
+class AiConversationDetailOut(BaseModel):
+    conversation: AiConversationOut
+    messages: list[AiMessageOut]
+
+
+class AiChatMessageIn(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    model: ApprovedGeminiModel | None = None
+    crop_id: CropId | None = None
+    growth_stage: str | None = Field(default=None, max_length=64)
+    from_date: datetime | None = None
+    to_date: datetime | None = None
+
+
+class AiChatTurnOut(BaseModel):
+    conversation: AiConversationOut
+    user_message: AiMessageOut
+    assistant_message: AiMessageOut

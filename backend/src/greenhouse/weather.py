@@ -38,6 +38,15 @@ FORECAST_HOURLY_VARS = [
     "weather_code",
 ]
 
+FORECAST_DAILY_VARS = [
+    "et0_fao_evapotranspiration",
+    "precipitation_sum",
+    "temperature_2m_max",
+    "temperature_2m_min",
+    "wind_speed_10m_max",
+    "shortwave_radiation_sum",
+]
+
 CURRENT_VARS = [
     "temperature_2m",
     "relative_humidity_2m",
@@ -258,6 +267,69 @@ def get_forecast(
     _cache.set(cache_key, result)
     log.info(
         "open-meteo forecast fetched lat=%.3f lon=%.3f hours=%d",
+        latitude,
+        longitude,
+        len(result),
+    )
+    return result
+
+
+def get_daily_forecast(
+    latitude: float, longitude: float, days: int = 7, *, bypass_cache: bool = False
+) -> list[dict[str, Any]] | None:
+    """Fetch daily agrometeorological forecast for the next ``days`` days (max 16).
+
+    Variables returned per day:
+      - date: ISO date string (YYYY-MM-DD)
+      - et0_fao_evapotranspiration: FAO-56 Penman-Monteith ET0 (mm/day)
+      - precipitation_sum: Daily precipitation sum (mm)
+      - temperature_2m_max: Maximum 2m temperature (°C)
+      - temperature_2m_min: Minimum 2m temperature (°C)
+      - wind_speed_10m_max: Maximum 10m wind speed (km/h)
+      - shortwave_radiation_sum: Daily global horizontal solar irradiation (MJ/m²)
+      - provider: "open-meteo"
+
+    Returns None on failure.
+    """
+    cache_key = f"daily_forecast:{latitude:.4f}:{longitude:.4f}:{days}"
+    if not bypass_cache:
+        cached = _cache.get(cache_key, FORECAST_TTL)
+        if cached is not None:
+            return cached
+
+    params = {
+        "latitude": latitude,
+        "longitude": longitude,
+        "daily": ",".join(FORECAST_DAILY_VARS),
+        "forecast_days": min(days, 16),
+        "timezone": "UTC",
+    }
+    try:
+        data = _request(f"{OPEN_METEO_BASE}/forecast", params)
+    except Exception as exc:
+        log.warning("open-meteo get_daily_forecast failed lat=%.3f lon=%.3f: %s", latitude, longitude, exc)
+        return None
+
+    daily = data.get("daily", {}) if isinstance(data, dict) else {}
+    times = daily.get("time", [])
+    if not times:
+        return None
+
+    result: list[dict[str, Any]] = []
+    for i, t in enumerate(times):
+        row: dict[str, Any] = {
+            "date": t,
+            "provider": "open-meteo",
+            "kind": "forecast_daily",
+        }
+        for var in FORECAST_DAILY_VARS:
+            vals = daily.get(var, [])
+            row[var] = vals[i] if i < len(vals) else None
+        result.append(row)
+
+    _cache.set(cache_key, result)
+    log.info(
+        "open-meteo daily forecast fetched lat=%.3f lon=%.3f days=%d",
         latitude,
         longitude,
         len(result),

@@ -106,12 +106,16 @@ This repository is an end-to-end IoT system built end-to-end by one engineer. It
                      │  in-process event bus  │
                      └───────────┬────────────┘
                                  │
-                 ┌───────────────┼───────────────┐
-                 ▼               ▼               ▼
-         ┌─────────────┐  ┌──────────────┐  ┌─────────────────┐
-         │  SQLite     │  │  Simulator   │  │  Optional ESP32 │
-         │ (named vol) │  │   POSTs      │  │   firmware      │
-         └─────────────┘  └──────────────┘  └─────────────────┘
+                 ┌───────────────┼───────────────┬────────────────┐
+                 ▼               ▼               ▼                ▼
+         ┌─────────────┐  ┌──────────────┐  ┌──────────────┐ ┌──────────────┐
+         │  SQLite     │  │  Simulator   │  │  USB Serial  │ │ Open-Meteo   │
+         │  Database   │  │  Telemetry   │  │  Bridge      │ │ Weather Sync │
+         └─────────────┘  └──────────────┘  └──────┬───────┘ └──────────────┘
+                                                   │ 115200 baud
+                                            ┌──────┴───────┐
+                                            │ ESP32 DevKit │
+                                            └──────────────┘
 ```
 
 Full component-by-component flow: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

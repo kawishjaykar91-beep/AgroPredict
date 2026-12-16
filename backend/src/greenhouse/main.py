@@ -20,6 +20,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi import HTTPException
 
 from greenhouse import __version__
+from greenhouse.ai_provider import AiUsageLimiter
+from greenhouse.background_workers import BackgroundWorkers
 from greenhouse.config import Settings, get_settings
 from greenhouse.db import create_engine_for, init_db, make_session_factory, seed_default_users
 from greenhouse.event_bus import EventBus
@@ -28,14 +30,17 @@ from greenhouse.rate_limit import TokenBucket
 from greenhouse.routes import (
     actuators,
     agriculture,
+    ai,
     alerts,
     auth,
     export,
     health,
     readings,
+    serial_route,
     thresholds,
     ws_route,
 )
+from greenhouse.serial_bridge import SerialBridge
 from greenhouse.ws import WebSocketHub
 
 log = logging.getLogger(__name__)
@@ -74,6 +79,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ws_hub = WebSocketHub(max_connections=settings.max_ws_connections)
     rate_limiter = TokenBucket(settings.ingest_rate_limit_per_second)
     login_rate_limiter = TokenBucket(settings.login_rate_limit_per_second)
+    serial_bridge = SerialBridge(settings=settings, session_factory=session_factory, event_bus=event_bus)
+    bg_workers = BackgroundWorkers(settings=settings, session_factory=session_factory, event_bus=event_bus)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -82,10 +89,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.warning("SECURITY WARNING: Using default development JWT_SECRET_KEY. Set a unique, secure JWT_SECRET_KEY in production!")
         if not settings.greenhouse_api_key:
             log.warning("SECURITY NOTICE: GREENHOUSE_API_KEY is unset; device ingestion endpoint POST /api/readings is open to unauthenticated writes.")
+
+        # Start background workers (USB Serial bridge, weather sync, soil simulation)
+        await serial_bridge.start()
+        await bg_workers.start()
+
         try:
             yield
         finally:
             log.info("backend stopping")
+            await bg_workers.stop()
+            await serial_bridge.stop()
             engine.dispose()
 
     app = FastAPI(
@@ -113,11 +127,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.ws_hub = ws_hub
     app.state.rate_limiter = rate_limiter
     app.state.login_rate_limiter = login_rate_limiter
+    app.state.ai_rate_limiter = AiUsageLimiter(settings.ai_rate_limit_per_minute)
+    app.state.serial_bridge = serial_bridge
     app.state.start_time = time.time()
+
+    cors_origin_regex: str | None = None
+    if not settings.is_production:
+        # In development/exhibition mode, permit local network devices (LAN RFC1918 & localhost)
+        cors_origin_regex = r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$"
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
+        allow_origin_regex=cors_origin_regex,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["*"],
@@ -126,11 +148,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(readings.router)
+    app.include_router(serial_route.router)
     app.include_router(thresholds.router)
     app.include_router(alerts.router)
     app.include_router(actuators.router)
     app.include_router(export.router)
     app.include_router(ws_route.router)
     app.include_router(agriculture.router)
+    app.include_router(ai.router)
 
     return app

@@ -4,13 +4,13 @@ type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
-    "bg-forest-600 hover:bg-forest-500 text-white font-medium shadow-xs border border-forest-700 focus-visible:ring-forest-500/40 disabled:opacity-50 disabled:cursor-not-allowed",
+    "bg-light-primary hover:bg-deep-green dark:bg-dark-primary dark:hover:bg-dark-primary/90 text-light-on-primary dark:text-dark-on-primary font-label font-semibold border border-transparent focus-visible:ring-light-primary/40 disabled:opacity-50 disabled:cursor-not-allowed",
   secondary:
-    "bg-warm-100 hover:bg-warm-200 text-on-surface border border-warm-400/80 hover:border-forest-500/50 dark:bg-[#1a231e] dark:hover:bg-[#222d27] dark:text-[#e2e7e3] dark:border-[#2f3c34] focus-visible:ring-forest-500/30 disabled:opacity-40 disabled:cursor-not-allowed",
+    "bg-light-surface hover:bg-light-surface-subtle text-light-on-surface border border-light-border hover:border-light-primary/50 dark:bg-dark-surface dark:hover:bg-dark-surface-subtle dark:text-dark-on-surface dark:border-dark-border focus-visible:ring-light-primary/30 disabled:opacity-40 disabled:cursor-not-allowed",
   danger:
-    "bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 dark:bg-red-950/40 dark:hover:bg-red-900/50 dark:text-red-300 dark:border-red-900 focus-visible:ring-red-400 disabled:opacity-40 disabled:cursor-not-allowed",
+    "bg-critical-container hover:bg-critical/15 text-on-critical-container border border-critical/30 dark:bg-critical/20 dark:hover:bg-critical/30 dark:text-red-200 dark:border-critical/40 focus-visible:ring-critical/40 disabled:opacity-40 disabled:cursor-not-allowed",
   ghost:
-    "bg-transparent hover:bg-warm-200/70 text-on-surface-variant hover:text-on-surface dark:hover:bg-[#1c2520] dark:text-warm-400 dark:hover:text-warm-100 border border-transparent focus-visible:ring-forest-500/30 disabled:opacity-40 disabled:cursor-not-allowed",
+    "bg-transparent hover:bg-light-surface-subtle text-light-text-secondary hover:text-light-on-surface dark:hover:bg-dark-surface-subtle dark:text-dark-text-secondary dark:hover:text-dark-on-surface border border-transparent focus-visible:ring-light-primary/30 disabled:opacity-40 disabled:cursor-not-allowed",
 };
 
 export function Button({
@@ -28,12 +28,12 @@ export function Button({
     <button
       {...rest}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all active:scale-[0.99] focus:outline-none focus-visible:ring-2 ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded px-3.5 py-2 text-label-md transition-colors duration-state-change focus:outline-none focus-visible:ring-2 cursor-pointer ${VARIANT_CLASSES[variant]} ${className}`}
     >
       {loading && (
         <span
           aria-hidden="true"
-          className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent"
+          className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-r-transparent"
         />
       )}
       {children}

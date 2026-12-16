@@ -54,8 +54,24 @@ export function useGreenhouseSocket(token: string): { status: WSStatus } {
           const filtered = prev.filter((r) => r.type !== reading.type);
           return [...filtered, reading];
         });
-        // Invalidate history queries so they refetch when the user changes range.
-        // Keeping it light: only mark stale, don't refetch eagerly.
+        // Real-time graph synchronization: append incoming reading to active history queries
+        (["1h", "24h", "7d"] as const).forEach((range) => {
+          queryClient.setQueryData<Reading[]>(["readings", "history", range], (prev) => {
+            if (!prev) return prev;
+            // Prevent duplicate records by ID or identical timestamp + type
+            if (
+              prev.some(
+                (r) =>
+                  r.id === reading.id ||
+                  (r.type === reading.type && r.timestamp === reading.timestamp),
+              )
+            ) {
+              return prev;
+            }
+            return [...prev, reading];
+          });
+        });
+        // Invalidate history queries so they stay marked fresh
         queryClient.invalidateQueries({
           queryKey: ["readings", "history"],
           refetchType: "none",
@@ -71,6 +87,8 @@ export function useGreenhouseSocket(token: string): { status: WSStatus } {
           if (!prev) return [actuator];
           return prev.map((a) => (a.id === actuator.id ? actuator : a));
         });
+      } else if (event.type === "serial_status") {
+        queryClient.setQueryData(["serial", "status"], event.data);
       }
     },
     [queryClient],

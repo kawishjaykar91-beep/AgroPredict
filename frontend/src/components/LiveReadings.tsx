@@ -5,9 +5,9 @@ import {
   type Reading,
   type SensorType,
   SENSOR_LABELS,
-  SENSOR_TYPES,
   SENSOR_UNITS,
 } from "../types/api";
+import { formatRelativeTime, parseUtcDate } from "../utils/time";
 
 const SENSOR_ICONS: Record<SensorType, string> = {
   air_temperature_c: "thermostat",
@@ -16,65 +16,55 @@ const SENSOR_ICONS: Record<SensorType, string> = {
   soil_moisture_pct: "water_drop",
   rain_detected: "rainy",
   water_level_pct: "waves",
-  rainfall_mm: "water",
+  rainfall_mm: "cloud",
+  rain_raw: "rainy",
+  water_level_raw: "waves",
 };
 
 const SENSOR_SUBTITLES: Record<SensorType, string> = {
-  air_temperature_c: "Canopy Temperature · BMP280",
-  pressure_hpa: "Barometric Pressure · BMP280",
-  illuminance_lux: "Ambient Light · LDR Sensor",
-  soil_moisture_pct: "Soil Hydrology · Capacitive",
-  rain_detected: "Precipitation Detector · Binary",
-  water_level_pct: "Basin Storage Stage · Float",
-  rainfall_mm: "Hourly Precipitation · Open-Meteo",
+  air_temperature_c: "ESP32 DevKit V1 · BMP280 I2C",
+  pressure_hpa: "ESP32 DevKit V1 · BMP280 I2C",
+  illuminance_lux: "ESP32 DevKit V1 · BH1750 I2C",
+  soil_moisture_pct: "Physical probe offline",
+  rain_detected: "ESP32 · HW-103 threshold check",
+  water_level_pct: "Reservoir probe · Provisional",
+  rainfall_mm: "Open-Meteo API · External hourly",
+  rain_raw: "ESP32 Analog · Surface conductance",
+  water_level_raw: "ESP32 Analog · Reservoir ADC",
+};
+
+const SENSOR_NOTES: Partial<Record<SensorType, string>> = {
+  soil_moisture_pct: "Simulated estimate while physical soil probe is offline.",
+  rain_detected: "Surface wetness detector only (not a validated LWD instrument).",
+  rain_raw: "Raw ADC conductance; inverse polarity (~4095 dry, lower when wet).",
+  water_level_pct: "Provisional percentage pending field calibration.",
 };
 
 function formatValue(value: number, type: SensorType): string {
   if (type === "illuminance_lux") return Math.round(value).toString();
-  if (type === "rain_detected") return value === 1 ? "Yes" : "No";
+  if (type === "rain_detected") return value >= 0.5 ? "Yes" : "No";
   if (type === "pressure_hpa") return Math.round(value).toString();
+  if (type === "rain_raw" || type === "water_level_raw") return Math.round(value).toString();
   return value.toFixed(1);
 }
 
-export function parseUtcDate(timestamp: string): Date {
-  if (!timestamp) return new Date(NaN);
-  const normalized = timestamp.replace(" ", "T");
-  const withTz = normalized.endsWith("Z") || /[+-]\d{2}(:\d{2})?$/.test(normalized)
-    ? normalized
-    : `${normalized}Z`;
-  return new Date(withTz);
-}
-
-function formatRelative(timestamp: string): string {
-  const d = parseUtcDate(timestamp);
-  const ms = Date.now() - d.getTime();
-  if (isNaN(ms)) return "unknown";
-  if (ms < 0) return "just now";
-  const seconds = Math.floor(ms / 1000);
-  if (seconds < 5) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return d.toLocaleString();
-}
-
 function Trend({ direction }: { direction: "up" | "down" | "flat" }) {
-  if (direction === "up")
+  if (direction === "up") {
     return (
-      <span className="text-forest-600 dark:text-forest-400 font-mono text-xs" aria-label="trending up">
+      <span className="text-success font-mono text-mono-sm" aria-label="trending up">
         ▲
       </span>
     );
-  if (direction === "down")
+  }
+  if (direction === "down") {
     return (
-      <span className="text-amber-600 dark:text-amber-400 font-mono text-xs" aria-label="trending down">
+      <span className="text-warning font-mono text-mono-sm" aria-label="trending down">
         ▼
       </span>
     );
+  }
   return (
-    <span className="text-warm-500 font-mono text-xs" aria-label="stable">
+    <span className="text-light-outline dark:text-dark-outline font-mono text-mono-sm" aria-label="stable">
       —
     </span>
   );
@@ -84,7 +74,7 @@ function ReadingTile({ type, reading }: { type: SensorType; reading?: Reading })
   const previous = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (reading) previous.current = reading.value;
-  }, [reading?.id, reading?.value]);
+  }, [reading]);
 
   let direction: "up" | "down" | "flat" = "flat";
   if (reading && previous.current !== undefined) {
@@ -103,109 +93,159 @@ function ReadingTile({ type, reading }: { type: SensorType; reading?: Reading })
     }
   }
 
+  const note = SENSOR_NOTES[type];
+
   return (
     <article
       data-testid={`reading-tile-${type}`}
-      className="group relative rounded-lg border border-warm-300 dark:border-[#27322a] bg-white dark:bg-[#161e19] p-4 shadow-xs transition-all hover:border-forest-500/40 flex flex-col justify-between"
+      className="rounded-lg border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface p-gutter-lg flex flex-col justify-between gap-gutter-sm hover:border-light-primary/40 dark:hover:border-dark-primary/40 transition-colors duration-state-change"
     >
-      <div>
-        <div className="flex items-center justify-between text-on-surface-variant font-mono text-[10px] tracking-wide mb-1">
-          <span className="truncate pr-1">
-            {SENSOR_SUBTITLES[type]}
-          </span>
-          {reading && (
-            <div className="flex items-center gap-1 flex-shrink-0">
-              <Trend direction={direction} />
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-1 mb-2">
-          <span className="flex items-center gap-1.5 font-headline text-xs font-semibold text-forest-900 dark:text-warm-100">
-            <span className="material-symbols-outlined text-[17px] text-forest-700 dark:text-forest-400" aria-hidden="true">
+      {/* Header Row */}
+      <header className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span
+              className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary shrink-0"
+              aria-hidden="true"
+            >
               {SENSOR_ICONS[type]}
             </span>
-            <span>{SENSOR_LABELS[type]}</span>
-          </span>
-          <span className="font-mono text-[10px] text-on-surface-variant">
-            {reading?.sensor_id ? `#${reading.sensor_id}` : ""}
-          </span>
+            <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface truncate">
+              {SENSOR_LABELS[type]}
+            </h3>
+          </div>
+          <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary mt-0.5 truncate">
+            {SENSOR_SUBTITLES[type]}
+            {reading?.sensor_id ? ` · #${reading.sensor_id}` : ""}
+          </p>
         </div>
-      </div>
 
-      {/* Main Metric Value */}
-      <div className="my-2.5">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {reading && <Trend direction={direction} />}
+          {reading?.source === "open-meteo" ? (
+            <span className="font-mono text-mono-sm px-2 py-0.5 rounded-xs bg-info-container text-on-info-container">
+              API (OPEN-METEO)
+            </span>
+          ) : reading?.is_simulated || type === "soil_moisture_pct" ? (
+            <span className="font-mono text-mono-sm px-2 py-0.5 rounded-xs bg-warning-container text-on-warning-container">
+              SIMULATED
+            </span>
+          ) : reading ? (
+            <span className="font-mono text-mono-sm px-2 py-0.5 rounded-xs bg-success-container text-on-success-container">
+              LIVE
+            </span>
+          ) : type === "rain_detected" || type === "water_level_pct" ? (
+            <span className="font-mono text-mono-sm px-2 py-0.5 rounded-xs bg-light-surface-section dark:bg-dark-surface-section text-light-text-secondary dark:text-dark-text-secondary">
+              LIVE DERIVED
+            </span>
+          ) : null}
+        </div>
+      </header>
+
+      {/* Primary Metric Value */}
+      <div className="my-1">
         {reading ? (
-          <div>
-            <div className="flex items-baseline gap-1.5">
-              {quality === "missing" ? (
-                <span className="font-mono text-sm font-semibold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 px-2 py-0.5 rounded border border-red-200 dark:border-red-900/60">
-                  Unavailable
+          quality === "missing" ? (
+            <span className="inline-flex items-center font-mono text-mono-md font-semibold text-on-critical-container bg-critical-container px-2.5 py-1 rounded">
+              Unavailable
+            </span>
+          ) : (
+            <div className="flex items-baseline flex-wrap gap-1.5">
+              <span className="font-display text-[32px] leading-[38px] font-bold tracking-tight text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                {formatValue(reading.value, type)}
+              </span>
+              {SENSOR_UNITS[type] && (
+                <span className="font-body text-body-md font-medium text-light-text-secondary dark:text-dark-text-secondary">
+                  {SENSOR_UNITS[type]}
                 </span>
-              ) : quality === "stale" ? (
-                <span className="font-mono text-sm font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800/60">
+              )}
+              {quality === "stale" && (
+                <span className="ml-1 font-label text-label-sm px-2 py-0.5 rounded bg-warning-container text-on-warning-container">
                   Stale Data
                 </span>
-              ) : (
-                <>
-                  <span className="font-mono text-2xl font-semibold text-forest-900 dark:text-warm-100">
-                    {formatValue(reading.value, type)}
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-forest-700 dark:text-forest-400">
-                    {SENSOR_UNITS[type]}
-                  </span>
-                </>
               )}
             </div>
-          </div>
+          )
         ) : (
-          <div className="py-2 font-mono text-xs text-on-surface-variant">
-            Waiting for data...
+          <div className="py-1.5 font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+            {type === "soil_moisture_pct" ? (
+              <span className="inline-flex items-center gap-1.5 font-label text-label-sm bg-warning-container text-on-warning-container px-2.5 py-1 rounded">
+                Initializing Simulation...
+              </span>
+            ) : (
+              "Waiting for data..."
+            )}
           </div>
+        )}
+
+        {note && (
+          <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary mt-1.5 text-pretty">
+            {note}
+          </p>
         )}
       </div>
 
-      {/* Bottom Footer Info */}
-      {reading && (
-        <div className="mt-2 pt-2 border-t border-warm-200 dark:border-[#242d27] flex items-center justify-between gap-1 text-[11px] font-mono">
-          <span
-            className="text-on-surface-variant truncate text-[10px]"
-            title={
-              isWeather && reading.retrieved_at
-                ? `Observed: ${formatRelative(reading.timestamp)}, Fetched: ${formatRelative(reading.retrieved_at)}`
-                : formatRelative(reading.timestamp)
-            }
-          >
-            {isWeather && reading.retrieved_at
-              ? `Obs: ${formatRelative(reading.timestamp)}`
-              : formatRelative(reading.timestamp)}
-          </span>
-
-          {reading.source === "open-meteo" ? (
-            <span className="inline-flex items-center rounded px-2 py-0.5 text-[9px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60 shrink-0 font-mono">
-              API (OPEN-METEO)
+      {/* Footer Timestamp */}
+      <footer className="pt-2.5 border-t border-light-border dark:border-dark-border flex items-center justify-between gap-2 font-mono text-mono-sm text-light-text-secondary dark:text-dark-text-secondary tabular-nums">
+        {reading ? (
+          <>
+            <span
+              className="truncate"
+              title={
+                isWeather && reading.retrieved_at
+                  ? `Observed: ${formatRelativeTime(reading.timestamp)}, Fetched: ${formatRelativeTime(reading.retrieved_at)}`
+                  : formatRelativeTime(reading.timestamp)
+              }
+            >
+              {isWeather && reading.retrieved_at
+                ? `Obs: ${formatRelativeTime(reading.timestamp)}`
+                : `Updated ${formatRelativeTime(reading.timestamp)}`}
             </span>
-          ) : reading.is_simulated ? (
-            <span className="inline-flex items-center rounded px-2 py-0.5 text-[9px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60 shrink-0 font-mono">
-              SIMULATED
+            <span className="shrink-0">
+              {quality === "missing"
+                ? "Missing"
+                : quality === "stale"
+                  ? "Stale"
+                  : reading.is_simulated
+                    ? "Simulated"
+                    : "Active"}
             </span>
-          ) : (
-            <span className="inline-flex items-center rounded px-2 py-0.5 text-[9px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 shrink-0 font-mono">
-              LIVE
+          </>
+        ) : (
+          <>
+            <span>
+              {type === "soil_moisture_pct"
+                ? "Simulation Active"
+                : type === "rain_detected" || type === "water_level_pct"
+                  ? "Awaiting Serial Stream"
+                  : "Channel Ready"}
             </span>
-          )}
-        </div>
-      )}
+            <span>Pending</span>
+          </>
+        )}
+      </footer>
     </article>
   );
 }
+
+const DISPLAY_SENSOR_TYPES: readonly SensorType[] = [
+  "air_temperature_c",
+  "pressure_hpa",
+  "illuminance_lux",
+  "rain_detected",
+  "rain_raw",
+  "water_level_pct",
+  "water_level_raw",
+  "soil_moisture_pct",
+  "rainfall_mm",
+];
 
 export function LiveReadings() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["readings", "latest"],
     queryFn: ({ signal }) => api.latestReadings(signal),
-    refetchInterval: 5_000,
-    staleTime: 2_000,
+    refetchInterval: 3_000,
+    staleTime: 1_000,
   });
 
   const readingsByType = new Map<SensorType, Reading>();
@@ -215,24 +255,12 @@ export function LiveReadings() {
 
   return (
     <section aria-label="Live sensor readings">
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h2 className="font-headline text-xs font-semibold uppercase tracking-wider text-forest-700 dark:text-sage-200 flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-xs bg-forest-600 dark:bg-forest-400 inline-block"></span>
-            Real-Time Telemetry Stream
-          </h2>
-          <p className="font-mono text-[10px] text-on-surface-variant mt-0.5">
-            Calibrated mesh sensor readings and external meteorological telemetry.
-          </p>
-        </div>
-      </div>
-
       {isLoading && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {SENSOR_TYPES.map((type) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md">
+          {DISPLAY_SENSOR_TYPES.map((type) => (
             <div
               key={type}
-              className="h-32 rounded-lg border border-warm-300 dark:border-[#27322a] bg-white dark:bg-[#161e19] p-4 flex items-center justify-center font-mono text-xs text-on-surface-variant animate-pulse"
+              className="h-40 rounded-lg border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface p-gutter-lg flex items-center justify-center font-mono text-mono-sm text-light-text-secondary dark:text-dark-text-secondary animate-pulse"
             >
               Loading {SENSOR_LABELS[type]}...
             </div>
@@ -241,15 +269,20 @@ export function LiveReadings() {
       )}
 
       {isError && (
-        <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/40 dark:border-red-900/60 p-4 text-xs font-mono text-red-700 dark:text-red-300 flex items-center gap-2">
-          <span className="material-symbols-outlined text-[18px]">error</span>
+        <div
+          role="alert"
+          className="rounded-lg border border-critical/30 bg-critical-container text-on-critical-container p-4 text-body-sm font-body flex items-center gap-2"
+        >
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+            error
+          </span>
           <span>Failed to connect to sensor network. Retrying telemetry stream...</span>
         </div>
       )}
 
       {!isLoading && !isError && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {SENSOR_TYPES.map((type) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md items-stretch">
+          {DISPLAY_SENSOR_TYPES.map((type) => (
             <ReadingTile key={type} type={type} reading={readingsByType.get(type)} />
           ))}
         </div>

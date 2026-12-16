@@ -10,6 +10,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 
 from greenhouse import auth as auth_module
+from greenhouse.ingestion_service import is_station_authorized_user, resolve_station_owner_id
 from greenhouse.models import User
 
 log = logging.getLogger(__name__)
@@ -36,7 +37,10 @@ async def websocket_endpoint(ws: WebSocket) -> None:
 
     username = str(payload.get("sub", ""))
     session_factory = getattr(ws.app.state, "session_factory", None)
+    user: User | None = None
     user_id: int | None = None
+    user_role: str = ""
+    station_owner_id: int | None = None
     if session_factory is not None and username:
         with session_factory() as session:
             user = session.execute(
@@ -44,6 +48,10 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             ).scalar_one_or_none()
             if user is not None:
                 user_id = user.id
+                user_role = user.role
+            station_owner_id = resolve_station_owner_id(session, settings)
+
+    is_station_auth = is_station_authorized_user(user, station_owner_id) if user is not None else False
 
     hub = ws.app.state.ws_hub
     bus = ws.app.state.event_bus
@@ -67,8 +75,12 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                         if isinstance(data, dict):
                             item_owner = data.get("owner_id")
                             is_demo = bool(data.get("is_demo", False))
-                            if item_owner != user_id and not is_demo:
-                                continue  # Expose only user's alerts or explicit public demo data
+                            if is_demo or item_owner == user_id:
+                                pass
+                            elif is_station_auth and station_owner_id is not None and item_owner in (station_owner_id, None):
+                                pass
+                            else:
+                                continue
                     elif msg_type == "reading":
                         data = message.get("data")
                         if isinstance(data, dict):
@@ -76,8 +88,12 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                             is_simulated = bool(data.get("is_simulated", False))
                             source = str(data.get("source", ""))
                             is_public_ref = is_simulated or source in ("simulator", "open-meteo", "nasa-power")
-                            if item_owner != user_id and not (item_owner is None and is_public_ref):
-                                continue  # Prevent leaking other users' or unowned physical readings
+                            if is_public_ref or item_owner == user_id:
+                                pass
+                            elif is_station_auth and station_owner_id is not None and item_owner == station_owner_id:
+                                pass
+                            else:
+                                continue
                 await ws.send_json(message)
         except WebSocketDisconnect:
             return

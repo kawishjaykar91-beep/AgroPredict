@@ -157,7 +157,7 @@ def check_api_endpoints() -> list[str]:
             if method in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
                 real_routes.add(f"{method} {path}")
 
-    # WebSocket routes are intentionally absent from OpenAPI.  Included-router
+    
     # wrappers expose their source router, so walk those recursively while
     # remaining compatible with FastAPI versions that flatten ``app.routes``.
     def collect_websocket_routes(routes: object) -> None:

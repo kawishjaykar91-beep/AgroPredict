@@ -24,7 +24,6 @@ export function RegisterForm({ onSwitchToLogin, onRegistered }: RegisterFormProp
   const [successMessage, setSuccessMessage] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
 
-  // Live password validation checks
   const hasMinLength = password.length >= 8;
   const hasCases = /[a-z]/.test(password) && /[A-Z]/.test(password);
   const hasSymbolOrNum = /[0-9]/.test(password) || /[^a-zA-Z0-9]/.test(password);
@@ -39,7 +38,7 @@ export function RegisterForm({ onSwitchToLogin, onRegistered }: RegisterFormProp
       errors.username = "Username is required";
     } else if (cleanUser.length < 3) {
       errors.username = "Username must be at least 3 characters long";
-    } else if (!/^[a-zA-Z0-9_\-]+$/.test(cleanUser)) {
+    } else if (!/^[a-zA-Z0-9_-]+$/.test(cleanUser)) {
       errors.username = "Username can only contain letters, numbers, underscores, and hyphens";
     }
 
@@ -90,11 +89,9 @@ export function RegisterForm({ onSwitchToLogin, onRegistered }: RegisterFormProp
         onRegistered(username.trim());
       }
 
-      // Automatically sign in the user
       try {
         await login(username.trim(), password);
       } catch {
-        // If auto-login fails, redirect to sign-in screen
         setSuccessMessage("Account created successfully! Please sign in with your credentials.");
         setTimeout(() => {
           onSwitchToLogin();
@@ -114,102 +111,112 @@ export function RegisterForm({ onSwitchToLogin, onRegistered }: RegisterFormProp
   return (
     <div className="space-y-5" data-testid="register-form">
       <div>
-        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-forest-50 dark:bg-forest-950/40 border border-forest-200 dark:border-forest-800/60 font-mono text-[10px] text-forest-700 dark:text-forest-300 mb-2">
-          <span className="material-symbols-outlined text-[13px]">person_add</span>
-          <span>Public Operator &amp; Viewer Access</span>
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-sm mb-2">
+          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+            person_add
+          </span>
+          <span>AgroPredict Member Access</span>
         </div>
-        <h2 className="font-headline text-xl font-semibold tracking-tight text-forest-900 dark:text-warm-100">
+        <h2 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
           Create an Account
         </h2>
-        <p className="mt-1 text-xs text-on-surface-variant">
-          Register to view field telemetry, track microclimate stability, and review automated disease risk models.
+        <p className="mt-1 text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Register to monitor field telemetry, weather forecasts, and crop suitability assessments.
         </p>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-3.5" noValidate>
-        {/* Full Name Field */}
         <div>
-          <label htmlFor="regFullName" className="block text-xs font-medium text-on-surface mb-1">
-            Full Name <span className="text-on-surface-variant text-[11px] font-normal">(optional)</span>
+          <label
+            htmlFor="regFullName"
+            className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface mb-1"
+          >
+            Full Name{" "}
+            <span className="text-light-text-secondary dark:text-dark-text-secondary font-body font-normal">
+              (optional)
+            </span>
           </label>
-          <div className="relative">
-            <input
-              id="regFullName"
-              type="text"
-              autoComplete="name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="e.g. Dr. Sarah Miller"
-              className="w-full rounded-md border border-warm-400/80 dark:border-[#2f3c34] bg-white dark:bg-[#101713] px-3 py-2 text-xs font-mono text-on-surface placeholder:text-warm-500/70 focus:border-forest-600 focus:outline-none focus:ring-1 focus:ring-forest-600 transition-colors shadow-xs"
-            />
-          </div>
+          <input
+            id="regFullName"
+            type="text"
+            autoComplete="name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="e.g. Dr. Sarah Miller"
+            className="w-full rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-background px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted dark:placeholder:text-dark-text-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
+          />
         </div>
 
-        {/* Username Field */}
         <div>
-          <label htmlFor="regUsername" className="block text-xs font-medium text-on-surface mb-1">
-            Username <span className="text-red-500">*</span>
+          <label
+            htmlFor="regUsername"
+            className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface mb-1"
+          >
+            Username <span className="text-critical">*</span>
           </label>
-          <div className="relative">
-            <input
-              id="regUsername"
-              type="text"
-              autoComplete="username"
-              required
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                if (clientErrors.username) {
-                  setClientErrors((prev) => ({ ...prev, username: "" }));
-                }
-              }}
-              placeholder="e.g. sarah_miller"
-              className={`w-full rounded-md border ${
-                clientErrors.username ? "border-red-500 dark:border-red-500" : "border-warm-400/80 dark:border-[#2f3c34]"
-              } bg-white dark:bg-[#101713] px-3 py-2 text-xs font-mono text-on-surface placeholder:text-warm-500/70 focus:border-forest-600 focus:outline-none focus:ring-1 focus:ring-forest-600 transition-colors shadow-xs`}
-            />
-          </div>
+          <input
+            id="regUsername"
+            type="text"
+            autoComplete="username"
+            required
+            value={username}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              if (clientErrors.username) {
+                setClientErrors((prev) => ({ ...prev, username: "" }));
+              }
+            }}
+            placeholder="e.g. sarah_miller"
+            className={`w-full rounded border ${
+              clientErrors.username
+                ? "border-critical"
+                : "border-light-border dark:border-dark-border"
+            } bg-light-surface dark:bg-dark-background px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary`}
+          />
           {clientErrors.username && (
-            <p className="mt-1 text-[11px] text-red-600 dark:text-red-400 font-mono">
-              {clientErrors.username}
-            </p>
+            <p className="mt-1 text-mono-sm text-critical font-mono">{clientErrors.username}</p>
           )}
         </div>
 
-        {/* Email Address Field */}
         <div>
-          <label htmlFor="regEmail" className="block text-xs font-medium text-on-surface mb-1">
-            Email Address <span className="text-on-surface-variant text-[11px] font-normal">(optional)</span>
+          <label
+            htmlFor="regEmail"
+            className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface mb-1"
+          >
+            Email Address{" "}
+            <span className="text-light-text-secondary dark:text-dark-text-secondary font-body font-normal">
+              (optional)
+            </span>
           </label>
-          <div className="relative">
-            <input
-              id="regEmail"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (clientErrors.email) {
-                  setClientErrors((prev) => ({ ...prev, email: "" }));
-                }
-              }}
-              placeholder="e.g. sarah.miller@crop-ai.org"
-              className={`w-full rounded-md border ${
-                clientErrors.email ? "border-red-500 dark:border-red-500" : "border-warm-400/80 dark:border-[#2f3c34]"
-              } bg-white dark:bg-[#101713] px-3 py-2 text-xs font-mono text-on-surface placeholder:text-warm-500/70 focus:border-forest-600 focus:outline-none focus:ring-1 focus:ring-forest-600 transition-colors shadow-xs`}
-            />
-          </div>
+          <input
+            id="regEmail"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (clientErrors.email) {
+                setClientErrors((prev) => ({ ...prev, email: "" }));
+              }
+            }}
+            placeholder="e.g. sarah.miller@agropredict.org"
+            className={`w-full rounded border ${
+              clientErrors.email
+                ? "border-critical"
+                : "border-light-border dark:border-dark-border"
+            } bg-light-surface dark:bg-dark-background px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary`}
+          />
           {clientErrors.email && (
-            <p className="mt-1 text-[11px] text-red-600 dark:text-red-400 font-mono">
-              {clientErrors.email}
-            </p>
+            <p className="mt-1 text-mono-sm text-critical font-mono">{clientErrors.email}</p>
           )}
         </div>
 
-        {/* Password Field */}
         <div>
-          <label htmlFor="regPassword" className="block text-xs font-medium text-on-surface mb-1">
-            Password <span className="text-red-500">*</span>
+          <label
+            htmlFor="regPassword"
+            className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface mb-1"
+          >
+            Password <span className="text-critical">*</span>
           </label>
           <div className="relative">
             <input
@@ -225,44 +232,61 @@ export function RegisterForm({ onSwitchToLogin, onRegistered }: RegisterFormProp
                 }
               }}
               placeholder="••••••••••••"
-              className={`w-full rounded-md border ${
-                clientErrors.password ? "border-red-500 dark:border-red-500" : "border-warm-400/80 dark:border-[#2f3c34]"
-              } bg-white dark:bg-[#101713] pl-3 pr-9 py-2 text-xs font-mono text-on-surface placeholder:text-warm-500/70 focus:border-forest-600 focus:outline-none focus:ring-1 focus:ring-forest-600 transition-colors shadow-xs`}
+              className={`w-full rounded border ${
+                clientErrors.password
+                  ? "border-critical"
+                  : "border-light-border dark:border-dark-border"
+              } bg-light-surface dark:bg-dark-background pl-3 pr-10 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary`}
             />
             <button
               type="button"
               id="toggleRegPasswordBtn"
               aria-label="Toggle password visibility"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warm-500 hover:text-on-surface transition-colors cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface cursor-pointer p-1"
             >
-              <span className="material-symbols-outlined text-[17px]">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 {showPassword ? "visibility_off" : "visibility"}
               </span>
             </button>
           </div>
           {clientErrors.password && (
-            <p className="mt-1 text-[11px] text-red-600 dark:text-red-400 font-mono">
-              {clientErrors.password}
-            </p>
+            <p className="mt-1 text-mono-sm text-critical font-mono">{clientErrors.password}</p>
           )}
 
-          {/* Password complexity checklist */}
-          <div className="mt-2 p-2 rounded bg-warm-50 dark:bg-[#111713] border border-warm-300 dark:border-[#243027] text-[10px] font-mono grid grid-cols-3 gap-1">
-            <span className={`inline-flex items-center gap-1 ${hasMinLength ? "text-forest-700 dark:text-forest-300 font-medium" : "text-on-surface-variant"}`}>
-              <span className="material-symbols-outlined text-[13px]">
+          <div className="mt-2 p-2 rounded bg-light-surface-section dark:bg-dark-surface-section border border-light-border dark:border-dark-border text-mono-sm font-mono grid grid-cols-3 gap-1">
+            <span
+              className={`inline-flex items-center gap-1 ${
+                hasMinLength
+                  ? "text-success dark:text-dark-primary font-semibold"
+                  : "text-light-text-secondary dark:text-dark-text-secondary"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 {hasMinLength ? "check_circle" : "radio_button_unchecked"}
               </span>
               ≥ 8 chars
             </span>
-            <span className={`inline-flex items-center gap-1 ${hasCases ? "text-forest-700 dark:text-forest-300 font-medium" : "text-on-surface-variant"}`}>
-              <span className="material-symbols-outlined text-[13px]">
+            <span
+              className={`inline-flex items-center gap-1 ${
+                hasCases
+                  ? "text-success dark:text-dark-primary font-semibold"
+                  : "text-light-text-secondary dark:text-dark-text-secondary"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 {hasCases ? "check_circle" : "radio_button_unchecked"}
               </span>
               A-z cases
             </span>
-            <span className={`inline-flex items-center gap-1 ${hasSymbolOrNum ? "text-forest-700 dark:text-forest-300 font-medium" : "text-on-surface-variant"}`}>
-              <span className="material-symbols-outlined text-[13px]">
+            <span
+              className={`inline-flex items-center gap-1 ${
+                hasSymbolOrNum
+                  ? "text-success dark:text-dark-primary font-semibold"
+                  : "text-light-text-secondary dark:text-dark-text-secondary"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 {hasSymbolOrNum ? "check_circle" : "radio_button_unchecked"}
               </span>
               0-9 / symbol
@@ -270,18 +294,18 @@ export function RegisterForm({ onSwitchToLogin, onRegistered }: RegisterFormProp
           </div>
         </div>
 
-        {/* Confirm Password Field */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label htmlFor="regConfirmPassword" className="block text-xs font-medium text-on-surface">
-              Confirm Password <span className="text-red-500">*</span>
+            <label
+              htmlFor="regConfirmPassword"
+              className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface"
+            >
+              Confirm Password <span className="text-critical">*</span>
             </label>
             {confirmPassword.length > 0 && (
               <span
-                className={`text-[10px] font-mono ${
-                  passwordsMatch
-                    ? "text-forest-700 dark:text-forest-400"
-                    : "text-red-600 dark:text-red-400"
+                className={`text-mono-sm font-mono ${
+                  passwordsMatch ? "text-success dark:text-dark-primary" : "text-critical"
                 }`}
               >
                 {passwordsMatch ? "Passwords match" : "Does not match"}
@@ -302,33 +326,32 @@ export function RegisterForm({ onSwitchToLogin, onRegistered }: RegisterFormProp
                 }
               }}
               placeholder="••••••••••••"
-              className={`w-full rounded-md border ${
+              className={`w-full rounded border ${
                 clientErrors.confirmPassword || passwordMismatch
-                  ? "border-red-500 dark:border-red-500"
-                  : "border-warm-400/80 dark:border-[#2f3c34]"
-              } bg-white dark:bg-[#101713] pl-3 pr-9 py-2 text-xs font-mono text-on-surface placeholder:text-warm-500/70 focus:border-forest-600 focus:outline-none focus:ring-1 focus:ring-forest-600 transition-colors shadow-xs`}
+                  ? "border-critical"
+                  : "border-light-border dark:border-dark-border"
+              } bg-light-surface dark:bg-dark-background pl-3 pr-10 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary`}
             />
             <button
               type="button"
               id="toggleRegConfirmPasswordBtn"
               aria-label="Toggle confirm visibility"
               onClick={() => setShowConfirmPassword((prev) => !prev)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warm-500 hover:text-on-surface transition-colors cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface cursor-pointer p-1"
             >
-              <span className="material-symbols-outlined text-[17px]">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 {showConfirmPassword ? "visibility_off" : "visibility"}
               </span>
             </button>
           </div>
           {clientErrors.confirmPassword && (
-            <p className="mt-1 text-[11px] text-red-600 dark:text-red-400 font-mono">
+            <p className="mt-1 text-mono-sm text-critical font-mono">
               {clientErrors.confirmPassword}
             </p>
           )}
         </div>
 
-        {/* Telemetry governance acknowledgment */}
-        <div className="flex items-start gap-2 pt-1">
+        <div className="flex items-start gap-2 pt-0.5">
           <input
             type="checkbox"
             id="termsGovernance"
@@ -339,73 +362,72 @@ export function RegisterForm({ onSwitchToLogin, onRegistered }: RegisterFormProp
                 setClientErrors((prev) => ({ ...prev, terms: "" }));
               }
             }}
-            className="w-3.5 h-3.5 mt-0.5 rounded border-warm-400 text-forest-600 focus:ring-forest-500 cursor-pointer"
+            className="w-4 h-4 mt-0.5 rounded border-light-border text-light-primary focus:ring-light-primary cursor-pointer"
           />
-          <label htmlFor="termsGovernance" className="text-[11px] text-on-surface-variant cursor-pointer">
+          <label
+            htmlFor="termsGovernance"
+            className="text-body-sm text-light-text-secondary dark:text-dark-text-secondary cursor-pointer"
+          >
             I acknowledge field telemetry data governance and usage policies.
           </label>
         </div>
         {clientErrors.terms && (
-          <p className="text-[11px] text-red-600 dark:text-red-400 font-mono">
-            {clientErrors.terms}
-          </p>
+          <p className="text-mono-sm text-critical font-mono">{clientErrors.terms}</p>
         )}
 
-        {/* Server Error Alert */}
         {serverError && (
           <div
             role="alert"
-            className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center gap-2 mt-2"
+            className="p-3 rounded bg-critical-container text-on-critical-container border border-critical/30 text-body-sm flex items-center gap-2"
           >
-            <span className="material-symbols-outlined text-[16px] text-red-600 dark:text-red-400">
+            <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
               error
             </span>
             <span>{serverError}</span>
           </div>
         )}
 
-        {/* Success Alert */}
         {successMessage && (
           <div
             role="status"
-            className="p-3 rounded-md bg-forest-50 dark:bg-forest-950/40 border border-forest-200 dark:border-forest-900/60 text-forest-800 dark:text-forest-200 text-xs flex items-center gap-2 mt-2"
+            className="p-3 rounded bg-success-container text-on-success-container border border-light-border text-body-sm flex items-center gap-2"
           >
-            <span className="material-symbols-outlined text-[16px] text-forest-600 dark:text-forest-400">
+            <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
               check_circle
             </span>
             <span>{successMessage}</span>
           </div>
         )}
 
-        {/* Submit Button */}
         <button
           type="submit"
           disabled={submitting}
-          className="w-full mt-2 bg-forest-600 hover:bg-forest-500 text-white text-xs font-semibold py-2.5 px-4 rounded-md shadow-xs border border-forest-700 flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+          className="w-full mt-2 bg-light-primary hover:bg-deep-green dark:bg-dark-primary dark:hover:bg-dark-primary/90 text-light-on-primary dark:text-dark-on-primary font-label text-label-lg py-2.5 px-4 rounded flex items-center justify-center gap-2 transition-colors duration-state-change disabled:opacity-50 cursor-pointer"
         >
           {submitting ? (
             <>
-              <span className="material-symbols-outlined text-[16px] animate-spin">
+              <span className="material-symbols-outlined text-[18px] animate-spin" aria-hidden="true">
                 progress_activity
               </span>
               <span>Creating account...</span>
             </>
           ) : (
             <>
-              <span className="material-symbols-outlined text-[16px]">how_to_reg</span>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                how_to_reg
+              </span>
               <span>Create Account</span>
             </>
           )}
         </button>
       </form>
 
-      {/* Switch back to Sign In */}
-      <div className="pt-2 text-center text-xs text-on-surface-variant">
+      <div className="pt-2 text-center text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
         <span>Already have an account? </span>
         <button
           type="button"
           onClick={onSwitchToLogin}
-          className="text-forest-700 dark:text-forest-400 font-semibold hover:underline focus:outline-none cursor-pointer"
+          className="text-light-primary dark:text-dark-primary font-label font-semibold hover:underline focus:outline-none cursor-pointer"
         >
           Sign in
         </button>

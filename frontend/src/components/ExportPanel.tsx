@@ -48,15 +48,18 @@ export function ExportPanel() {
   }
 
   return (
-    <Card title="Telemetry Stream Export (CSV)">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] items-end">
-        <label className="block text-xs font-medium text-on-surface">
+    <Card
+      title="Telemetry Stream Export (CSV)"
+      subtitle="Export recorded readings with ISO-8601 timestamps and sensor identifiers."
+    >
+      <div className="space-y-3">
+        <label className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
           Export Range
           <select
             value={range}
             onChange={(e) => setRange(e.target.value as Range)}
             aria-label="Export range"
-            className="mt-1 w-full rounded-md border border-warm-300 dark:border-[#2f3c34] bg-warm-50 dark:bg-[#161e19] px-2.5 py-1.5 text-xs font-mono text-on-surface shadow-xs focus:border-forest-600 focus:outline-none cursor-pointer"
+            className="mt-1.5 w-full rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-background px-3 py-2 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary cursor-pointer"
           >
             {(["1h", "24h", "7d", "all"] as const).map((r) => (
               <option key={r} value={r}>
@@ -66,13 +69,13 @@ export function ExportPanel() {
           </select>
         </label>
 
-        <label className="block text-xs font-medium text-on-surface">
+        <label className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
           Sensor Filter
           <select
             value={sensor}
             onChange={(e) => setSensor(e.target.value as SensorType | "")}
             aria-label="Sensor filter"
-            className="mt-1 w-full rounded-md border border-warm-300 dark:border-[#2f3c34] bg-warm-50 dark:bg-[#161e19] px-2.5 py-1.5 text-xs font-mono text-on-surface shadow-xs focus:border-forest-600 focus:outline-none cursor-pointer"
+            className="mt-1.5 w-full rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-background px-3 py-2 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary cursor-pointer"
           >
             <option value="">All sensors</option>
             {SENSOR_TYPES.map((t) => (
@@ -89,22 +92,24 @@ export function ExportPanel() {
           loading={downloading}
           onClick={onDownload}
           data-testid="export-button"
-          className="h-[34px] px-3.5 text-xs font-mono"
+          className="w-full py-2.5"
         >
-          <span className="material-symbols-outlined text-[16px]">download</span>
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+            download
+          </span>
           <span>Download CSV</span>
         </Button>
-      </div>
 
-      {error && (
-        <p role="alert" className="mt-2 text-xs font-mono text-red-600 dark:text-red-400">
-          {error}
+        {error && (
+          <p role="alert" className="text-body-sm font-mono text-critical">
+            {error}
+          </p>
+        )}
+
+        <p className="font-mono text-mono-sm text-light-text-secondary dark:text-dark-text-secondary pt-1 border-t border-light-border dark:border-dark-border">
+          Authenticated export preserves source, kind, quality, and UTC timestamps.
         </p>
-      )}
-
-      <p className="mt-3 text-[11px] font-mono text-on-surface-variant">
-        Streams raw readings with ISO-8601 timestamps and device IDs.
-      </p>
+      </div>
     </Card>
   );
 }

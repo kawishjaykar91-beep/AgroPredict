@@ -3,23 +3,27 @@ import type { WSStatus } from "../hooks/useWebSocket";
 const STATUS_META: Record<WSStatus, { label: string; dotClass: string; badgeClass: string }> = {
   connecting: {
     label: "Connecting...",
-    dotClass: "bg-amber-500 animate-pulse",
-    badgeClass: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60",
+    dotClass: "bg-warning animate-pulse",
+    badgeClass:
+      "bg-warning-container text-on-warning-container border-warning/30 dark:bg-warning/20 dark:text-amber-200 dark:border-warning/40",
   },
   open: {
     label: "Telemetry Live",
-    dotClass: "bg-emerald-600 dark:bg-emerald-400",
-    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60",
+    dotClass: "bg-success",
+    badgeClass:
+      "bg-success-container text-on-success-container border-success/30 dark:bg-success/20 dark:text-emerald-200 dark:border-success/40",
   },
   closed: {
     label: "Disconnected",
-    dotClass: "bg-warm-400",
-    badgeClass: "bg-warm-100 text-warm-500 border-warm-300 dark:bg-[#1a231e] dark:text-warm-400 dark:border-[#2f3c34]",
+    dotClass: "bg-light-outline dark:bg-dark-outline",
+    badgeClass:
+      "bg-light-surface-section text-light-text-secondary border-light-border dark:bg-dark-surface-section dark:text-dark-text-secondary dark:border-dark-border",
   },
   error: {
     label: "Connection error",
-    dotClass: "bg-red-600",
-    badgeClass: "bg-red-50 text-red-800 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/60",
+    dotClass: "bg-critical",
+    badgeClass:
+      "bg-critical-container text-on-critical-container border-critical/30 dark:bg-critical/20 dark:text-red-200 dark:border-critical/40",
   },
 };
 
@@ -29,9 +33,9 @@ export function ConnectionBadge({ status }: { status: WSStatus }) {
     <span
       role="status"
       aria-live="polite"
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium border shadow-xs ${meta.badgeClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-mono-sm border ${meta.badgeClass}`}
     >
-      <span className={`inline-block h-1.5 w-1.5 rounded-full ${meta.dotClass}`} aria-hidden="true" />
+      <span className={`inline-block h-2 w-2 rounded-full ${meta.dotClass}`} aria-hidden="true" />
       <span>{meta.label}</span>
     </span>
   );

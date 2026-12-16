@@ -12,6 +12,10 @@ export function getApiBaseUrl(): string {
     return envUrl.replace(/\/+$/, "");
   }
   if (typeof window !== "undefined") {
+    // Default to the hosting origin (uses Vite dev proxy in development, or reverse-proxy in production)
+    if (window.location.origin && window.location.origin !== "null") {
+      return window.location.origin.replace(/\/+$/, "");
+    }
     const isLocalhost =
       window.location.hostname === "localhost" ||
       window.location.hostname === "127.0.0.1" ||
@@ -19,7 +23,6 @@ export function getApiBaseUrl(): string {
     if (isLocalhost) {
       return FALLBACK_API;
     }
-    // In production without an explicit VITE_API_BASE_URL, default to the hosting origin (same-origin / reverse-proxy)
     return window.location.origin.replace(/\/+$/, "");
   }
   return FALLBACK_API;

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../api/client";
 import { RegisterForm } from "./RegisterForm";
+import { ThemeToggle } from "./ThemeToggle";
+import { AgroPredictMark } from "./ui/AgroPredictMark";
 
 export function LoginForm() {
   const { login } = useAuth();
@@ -28,172 +30,161 @@ export function LoginForm() {
   }
 
   return (
-    <div className="relative min-h-screen w-full bg-warm-100 dark:bg-[#0e1411] font-body text-body-md text-on-surface antialiased flex flex-col justify-between selection:bg-forest-100 selection:text-forest-900">
-      {/* Top Header Strip */}
-      <header className="w-full bg-white/90 dark:bg-[#121814]/90 backdrop-blur-sm border-b border-warm-400/80 dark:border-[#222d26] px-6 py-3.5 shadow-xs">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-forest-50 dark:bg-forest-900/40 border border-forest-200 dark:border-forest-800 flex items-center justify-center text-forest-700 dark:text-forest-300">
-              <span className="material-symbols-outlined text-[20px]">potted_plant</span>
-            </div>
-            <div className="flex flex-col">
-              <span className="font-headline text-sm font-semibold tracking-tight text-forest-800 dark:text-forest-200">
-                Agricultural Intelligence Platform
+    <div className="relative min-h-screen w-full bg-light-background dark:bg-dark-background font-body text-body-md text-light-on-background dark:text-dark-on-background antialiased flex flex-col justify-between">
+      {/* Sticky Top Header */}
+      <header className="w-full h-16 bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border px-4 sm:px-6 flex items-center">
+        <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AgroPredictMark size={30} />
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface tracking-tight truncate">
+                AgroPredict
               </span>
-              <span className="font-mono text-[10px] text-on-surface-variant uppercase tracking-wider">
-                Smart Greenhouse IoT &amp; Crop Risk System
+              <span className="font-mono text-mono-sm text-light-text-secondary dark:text-dark-text-secondary truncate">
+                Precision Agriculture &amp; Telemetry Platform
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-forest-50 dark:bg-forest-950/40 border border-forest-200 dark:border-forest-800/60 font-mono text-[11px] text-forest-700 dark:text-forest-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-forest-600 dark:bg-forest-400"></span>
-              Gateway Online
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-success-container text-on-success-container font-mono text-mono-sm">
+              <span className="w-2 h-2 rounded-full bg-success" aria-hidden="true" />
+              <span>Gateway Ready</span>
             </span>
+            <ThemeToggle />
           </div>
         </div>
       </header>
 
-      {/* Main Split-Pane Layout */}
+      {/* Main Two-Column Auth Workspace */}
       <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
         <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-          {/* LEFT PANE: Premium Agronomic Showcase (7 cols) */}
-          <div className="lg:col-span-7 flex flex-col justify-between rounded-lg border border-warm-400/80 dark:border-[#243027] bg-white dark:bg-[#141c17] p-6 sm:p-8 shadow-xs">
+          {/* LEFT PANE: Scientific Platform Overview (7 cols) */}
+          <section className="lg:col-span-7 flex flex-col justify-between rounded-lg border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface p-6 sm:p-8">
             <div className="space-y-6">
-              {/* Sector Title & Tag */}
               <div>
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-warm-200/80 dark:bg-[#1c2620] border border-warm-300 dark:border-[#2b382f] font-mono text-[11px] text-forest-700 dark:text-sage-300 mb-3">
-                  <span className="material-symbols-outlined text-[15px] text-forest-600 dark:text-forest-400">
-                    location_on
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-sm mb-3">
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                    sensors
                   </span>
-                  <span>Canopy Sector 04 · Hydro-Grid Node</span>
+                  <span>ESP32 Telemetry · Open-Meteo · Deterministic Modeling</span>
                 </div>
-                <h1 className="font-headline text-2xl sm:text-3xl font-semibold tracking-tight text-forest-900 dark:text-warm-100">
-                  Precision Crop Health &amp; In-situ Monitoring
+                <h1 className="font-headline text-headline-lg sm:text-[28px] sm:leading-[36px] text-light-on-surface dark:text-dark-on-surface text-balance">
+                  Field Telemetry, Crop Disease Suitability &amp; Irrigation Decision Support
                 </h1>
-                <p className="mt-2 text-sm text-on-surface-variant leading-relaxed">
-                  Continuous atmospheric analysis, soil telemetry, automated pathogen risk evaluation, and multi-sensor synchronisation.
+                <p className="mt-2.5 text-body-md text-light-text-secondary dark:text-dark-text-secondary text-pretty">
+                  Monitor in-situ hardware measurements alongside synoptic weather forecasts, transparent environmental disease suitability scoring, and FAO-56 evapotranspiration modeling.
                 </p>
               </div>
 
-              {/* Minimalist Topographic & Contour Map Vector */}
-              <div className="relative rounded-md border border-warm-300 dark:border-[#253229] bg-warm-50 dark:bg-[#111713] p-4 overflow-hidden">
+              {/* Technical Telemetry Schematic Illustration */}
+              <div className="rounded-md border border-light-border dark:border-dark-border bg-light-surface-section dark:bg-dark-surface-section p-4 overflow-hidden">
                 <svg
-                  className="w-full h-44 sm:h-52 opacity-85"
+                  className="w-full h-44 sm:h-48"
                   preserveAspectRatio="xMidYMid meet"
-                  viewBox="0 0 500 220"
+                  viewBox="0 0 500 200"
+                  aria-label="Field monitoring grid schematic"
                 >
-                  {/* Subtle Grid Lines */}
-                  <line stroke="#d8dcd3" strokeDasharray="3,3" strokeWidth="0.8" x1="0" x2="500" y1="55" y2="55" />
-                  <line stroke="#d8dcd3" strokeDasharray="3,3" strokeWidth="0.8" x1="0" x2="500" y1="110" y2="110" />
-                  <line stroke="#d8dcd3" strokeDasharray="3,3" strokeWidth="0.8" x1="0" x2="500" y1="165" y2="165" />
-                  <line stroke="#d8dcd3" strokeDasharray="3,3" strokeWidth="0.8" x1="125" x2="125" y1="0" y2="220" />
-                  <line stroke="#d8dcd3" strokeDasharray="3,3" strokeWidth="0.8" x1="250" x2="250" y1="0" y2="220" />
-                  <line stroke="#d8dcd3" strokeDasharray="3,3" strokeWidth="0.8" x1="375" x2="375" y1="0" y2="220" />
+                  <line stroke="currentColor" strokeOpacity="0.12" strokeDasharray="3,3" strokeWidth="0.8" x1="0" x2="500" y1="50" y2="50" />
+                  <line stroke="currentColor" strokeOpacity="0.12" strokeDasharray="3,3" strokeWidth="0.8" x1="0" x2="500" y1="100" y2="100" />
+                  <line stroke="currentColor" strokeOpacity="0.12" strokeDasharray="3,3" strokeWidth="0.8" x1="0" x2="500" y1="150" y2="150" />
+                  <line stroke="currentColor" strokeOpacity="0.12" strokeDasharray="3,3" strokeWidth="0.8" x1="125" x2="125" y1="0" y2="200" />
+                  <line stroke="currentColor" strokeOpacity="0.12" strokeDasharray="3,3" strokeWidth="0.8" x1="250" x2="250" y1="0" y2="200" />
+                  <line stroke="currentColor" strokeOpacity="0.12" strokeDasharray="3,3" strokeWidth="0.8" x1="375" x2="375" y1="0" y2="200" />
 
-                  {/* Topographic Isolines */}
                   <path
-                    d="M 20,180 C 100,140 180,200 270,160 C 360,120 420,150 480,110"
+                    d="M 20,165 C 100,130 180,180 270,145 C 360,110 420,140 480,100"
                     fill="none"
-                    stroke="#52796f"
-                    strokeWidth="1.2"
+                    stroke="#68736D"
+                    strokeWidth="1.25"
                   />
                   <path
-                    d="M 20,140 C 110,100 190,160 280,120 C 370,80 430,120 480,70"
+                    d="M 20,130 C 110,95 190,145 280,110 C 370,75 430,110 480,65"
                     fill="none"
-                    stroke="#2d6a4f"
+                    stroke="#245C42"
+                    strokeWidth="1.75"
+                  />
+                  <path
+                    d="M 20,90 C 110,55 190,105 290,70 C 380,35 430,70 480,35"
+                    fill="none"
+                    stroke="#477A91"
+                    strokeDasharray="3,3"
+                    strokeWidth="1.25"
+                  />
+
+                  <polygon
+                    points="145,65 235,45 275,100 185,120"
+                    fill="#245C42"
+                    fillOpacity="0.09"
+                    stroke="#245C42"
                     strokeWidth="1.4"
                   />
-                  <path
-                    d="M 20,100 C 110,60 190,120 290,80 C 380,40 430,80 480,40"
-                    fill="none"
-                    stroke="#84a98c"
-                    strokeDasharray="2,2"
-                    strokeWidth="1"
-                  />
 
-                  {/* Parcel Polygon & Station Marker */}
-                  <polygon
-                    points="140,70 230,50 270,110 180,130"
-                    fill="#2d6a4f"
-                    fillOpacity="0.08"
-                    stroke="#2d6a4f"
-                    strokeWidth="1.2"
-                  />
-
-                  {/* Active Sensor Node Pin */}
-                  <circle cx="210" cy="85" r="4" fill="#1b4332" />
-                  <circle cx="210" cy="85" r="8" fill="#1b4332" fillOpacity="0.2" />
-                  <text x="225" y="89" fill="#1b4332" fontFamily="JetBrains Mono" fontSize="9" fontWeight="600">
-                    STATION #04 [IN-SITU]
+                  <circle cx="212" cy="80" r="4.5" fill="#245C42" />
+                  <circle cx="212" cy="80" r="9" fill="#245C42" fillOpacity="0.18" />
+                  <text x="228" y="84" fill="#245C42" fontFamily="Source Code Pro, monospace" fontSize="10" fontWeight="600">
+                    ESP32 NODE · DEVKIT V1
                   </text>
-
-                  {/* Elevation Markers */}
-                  <text x="40" y="174" fill="#52796f" fontFamily="JetBrains Mono" fontSize="8">
-                    320m
+                  <text x="28" y="158" fill="#68736D" fontFamily="Source Code Pro, monospace" fontSize="9">
+                    BMP280 / BH1750 / HW-103
                   </text>
-                  <text x="40" y="134" fill="#2d6a4f" fontFamily="JetBrains Mono" fontSize="8">
-                    340m
-                  </text>
-                  <text x="40" y="94" fill="#84a98c" fontFamily="JetBrains Mono" fontSize="8">
-                    360m
+                  <text x="28" y="54" fill="#477A91" fontFamily="Source Code Pro, monospace" fontSize="9">
+                    OPEN-METEO NWP +72H
                   </text>
                 </svg>
 
-                <div className="mt-3 flex items-center justify-between font-mono text-[10px] text-on-surface-variant border-t border-warm-300 dark:border-[#253229] pt-2">
-                  <span>Coordinates: 20.5937° N, 78.9629° E</span>
-                  <span>Elevation: 342m MSL</span>
-                  <span>Mesh: ESP32 + LoRa</span>
+                <div className="mt-3 pt-2.5 border-t border-light-border dark:border-dark-border flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm text-light-text-secondary dark:text-dark-text-secondary">
+                  <span>Hardware: USB Serial &amp; HTTP Mesh</span>
+                  <span>Provenance: Physical vs. Simulated Separated</span>
                 </div>
               </div>
 
-              {/* Information-Rich Key Telemetry Strip */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 rounded-md border border-warm-300 dark:border-[#253229] bg-warm-100 dark:bg-[#161e19]">
-                  <span className="block font-mono text-[10px] uppercase text-on-surface-variant">
-                    Canopy Status
+              {/* Capability Highlights */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded bg-light-surface-section dark:bg-dark-surface-section border border-light-border dark:border-dark-border">
+                  <span className="block font-mono text-mono-sm uppercase text-light-text-secondary dark:text-dark-text-secondary">
+                    Crop Profiles
                   </span>
-                  <span className="font-headline text-base font-semibold text-forest-800 dark:text-forest-200 mt-0.5 block">
-                    Optimal
+                  <span className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface mt-1 block">
+                    4 Crops · 16 Pathogens
                   </span>
-                  <span className="font-mono text-[10px] text-forest-600 dark:text-forest-400">
-                    VPD 0.85 kPa
-                  </span>
-                </div>
-                <div className="p-3 rounded-md border border-warm-300 dark:border-[#253229] bg-warm-100 dark:bg-[#161e19]">
-                  <span className="block font-mono text-[10px] uppercase text-on-surface-variant">
-                    Disease Risk
-                  </span>
-                  <span className="font-headline text-base font-semibold text-forest-800 dark:text-forest-200 mt-0.5 block">
-                    Low
-                  </span>
-                  <span className="font-mono text-[10px] text-on-surface-variant">
-                    Rice Blast: Nominal
+                  <span className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+                    Rice, Wheat, Maize, Sugarcane
                   </span>
                 </div>
-                <div className="p-3 rounded-md border border-warm-300 dark:border-[#253229] bg-warm-100 dark:bg-[#161e19]">
-                  <span className="block font-mono text-[10px] uppercase text-on-surface-variant">
-                    Synoptic Link
+                <div className="p-3.5 rounded bg-light-surface-section dark:bg-dark-surface-section border border-light-border dark:border-dark-border">
+                  <span className="block font-mono text-mono-sm uppercase text-light-text-secondary dark:text-dark-text-secondary">
+                    Water Balance
                   </span>
-                  <span className="font-headline text-base font-semibold text-forest-800 dark:text-forest-200 mt-0.5 block">
-                    Active
+                  <span className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface mt-1 block">
+                    FAO-56 &amp; Kc
                   </span>
-                  <span className="font-mono text-[10px] text-on-surface-variant">
-                    +72h Forecast Sync
+                  <span className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+                    ET0, ETc &amp; 3-day deficit
+                  </span>
+                </div>
+                <div className="p-3.5 rounded bg-light-surface-section dark:bg-dark-surface-section border border-light-border dark:border-dark-border">
+                  <span className="block font-mono text-mono-sm uppercase text-light-text-secondary dark:text-dark-text-secondary">
+                    AI Advisor
+                  </span>
+                  <span className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface mt-1 block">
+                    Gemini Dual-Model
+                  </span>
+                  <span className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+                    Controlled DB &amp; chat context
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Bottom Citation */}
-            <div className="mt-6 pt-4 border-t border-warm-300 dark:border-[#243027] flex items-center justify-between text-xs text-on-surface-variant font-mono">
-              <span>Smart Greenhouse Node v0.1.0</span>
-              <span>Validated Agronomic Rules</span>
+            <div className="mt-6 pt-4 border-t border-light-border dark:border-dark-border flex flex-wrap items-center justify-between gap-2 text-body-sm text-light-text-secondary dark:text-dark-text-secondary font-mono">
+              <span>AgroPredict Workbench</span>
+              <span>Scientific Suitability ≠ Diagnosis</span>
             </div>
-          </div>
+          </section>
 
-          {/* RIGHT PANE: Clean Minimalist Sign In / Registration Form (5 cols) */}
-          <div className="lg:col-span-5 flex flex-col justify-between rounded-lg border border-warm-400/80 dark:border-[#243027] bg-white dark:bg-[#141c17] p-6 sm:p-8 shadow-xs">
+          {/* RIGHT PANE: Sign In / Register Card (5 cols) */}
+          <section className="lg:col-span-5 flex flex-col justify-between rounded-lg border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface p-6 sm:p-8">
             {mode === "register" ? (
               <RegisterForm
                 onSwitchToLogin={() => {
@@ -208,63 +199,58 @@ export function LoginForm() {
             ) : (
               <div className="space-y-6">
                 <div>
-                  <h2 className="font-headline text-xl font-semibold tracking-tight text-forest-900 dark:text-warm-100">
+                  <h2 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
                     Sign In
                   </h2>
-                  <p className="mt-1 text-xs text-on-surface-variant">
-                    Authenticate to view real-time readings, manage thresholds, and inspect crop risk models.
+                  <p className="mt-1 text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+                    Authenticate to monitor live ESP32 readings, crop suitability models, and irrigation advisories.
                   </p>
                 </div>
 
                 {successNotice && (
                   <div
                     role="status"
-                    className="p-3 rounded-md bg-forest-50 dark:bg-forest-950/40 border border-forest-200 dark:border-forest-900/60 text-forest-800 dark:text-forest-200 text-xs flex items-center gap-2"
+                    className="p-3 rounded bg-success-container text-on-success-container border border-light-border dark:border-dark-border text-body-sm flex items-center gap-2"
                   >
-                    <span className="material-symbols-outlined text-[16px] text-forest-600 dark:text-forest-400">
+                    <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
                       check_circle
                     </span>
                     <span>{successNotice}</span>
                   </div>
                 )}
 
-                {/* Form */}
                 <form onSubmit={onSubmit} className="space-y-4" data-testid="login-form">
-                  {/* Field 1: Username */}
                   <div>
                     <label
                       htmlFor="workstationUsername"
-                      className="block text-xs font-medium text-on-surface mb-1"
+                      className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface mb-1.5"
                     >
                       Username
                     </label>
-                    <div className="relative">
-                      <input
-                        id="workstationUsername"
-                        type="text"
-                        autoComplete="username"
-                        required
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        aria-label="Username"
-                        placeholder="e.g. operator or analyst"
-                        className="w-full rounded-md border border-warm-400/80 dark:border-[#2f3c34] bg-white dark:bg-[#101713] px-3 py-2 text-xs font-mono text-on-surface placeholder:text-warm-500/70 focus:border-forest-600 focus:outline-none focus:ring-1 focus:ring-forest-600 transition-colors shadow-xs"
-                      />
-                    </div>
+                    <input
+                      id="workstationUsername"
+                      type="text"
+                      autoComplete="username"
+                      required
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      aria-label="Username"
+                      placeholder="e.g. operator or analyst"
+                      className="w-full rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-background px-3 py-2.5 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted dark:placeholder:text-dark-text-muted focus:border-light-primary dark:focus:border-dark-primary focus:outline-none focus:ring-1 focus:ring-light-primary transition-colors duration-state-change"
+                    />
                   </div>
 
-                  {/* Field 2: Password */}
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between mb-1.5">
                       <label
                         htmlFor="userPassword"
-                        className="block text-xs font-medium text-on-surface"
+                        className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface"
                       >
                         Password
                       </label>
                       <span
-                        className="text-[11px] text-warm-500 cursor-not-allowed select-none"
-                        title="Self-service password recovery is disabled. Please contact the administrator."
+                        className="font-body text-label-sm text-light-text-muted dark:text-dark-text-muted cursor-not-allowed select-none"
+                        title="Self-service password recovery is disabled. Contact the station administrator."
                       >
                         Forgot password?
                       </span>
@@ -279,62 +265,64 @@ export function LoginForm() {
                         onChange={(e) => setPassword(e.target.value)}
                         aria-label="Password"
                         placeholder="••••••••••••"
-                        className="w-full rounded-md border border-warm-400/80 dark:border-[#2f3c34] bg-white dark:bg-[#101713] pl-3 pr-9 py-2 text-xs font-mono text-on-surface placeholder:text-warm-500/70 focus:border-forest-600 focus:outline-none focus:ring-1 focus:ring-forest-600 transition-colors shadow-xs"
+                        className="w-full rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-background pl-3 pr-10 py-2.5 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted dark:placeholder:text-dark-text-muted focus:border-light-primary dark:focus:border-dark-primary focus:outline-none focus:ring-1 focus:ring-light-primary transition-colors duration-state-change"
                       />
                       <button
                         type="button"
                         id="togglePasswordBtn"
                         aria-label="Toggle visibility"
                         onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warm-500 hover:text-on-surface transition-colors cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer p-1"
                       >
-                        <span className="material-symbols-outlined text-[17px]">
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                           {showPassword ? "visibility_off" : "visibility"}
                         </span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Field 3: Remember workstation */}
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-2 pt-0.5">
                     <input
                       type="checkbox"
                       id="rememberDevice"
-                      className="w-3.5 h-3.5 rounded border-warm-400 text-forest-600 focus:ring-forest-500 cursor-pointer"
+                      className="w-4 h-4 rounded border-light-border dark:border-dark-border text-light-primary focus:ring-light-primary cursor-pointer"
                     />
-                    <label htmlFor="rememberDevice" className="text-xs text-on-surface-variant cursor-pointer">
+                    <label
+                      htmlFor="rememberDevice"
+                      className="text-body-sm text-light-text-secondary dark:text-dark-text-secondary cursor-pointer"
+                    >
                       Remember this workstation
                     </label>
                   </div>
 
-                  {/* Primary CTA Submit Button */}
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full mt-2 bg-forest-600 hover:bg-forest-500 text-white text-xs font-semibold py-2.5 px-4 rounded-md shadow-xs border border-forest-700 flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                    className="w-full mt-2 bg-light-primary hover:bg-deep-green dark:bg-dark-primary dark:hover:bg-dark-primary/90 text-light-on-primary dark:text-dark-on-primary font-label text-label-lg py-2.5 px-4 rounded flex items-center justify-center gap-2 transition-colors duration-state-change disabled:opacity-50 cursor-pointer"
                   >
                     {submitting ? (
                       <>
-                        <span className="material-symbols-outlined text-[16px] animate-spin">
+                        <span className="material-symbols-outlined text-[18px] animate-spin" aria-hidden="true">
                           progress_activity
                         </span>
                         <span>Authenticating...</span>
                       </>
                     ) : (
                       <>
-                        <span className="material-symbols-outlined text-[16px]">login</span>
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                          login
+                        </span>
                         <span>Sign In</span>
                       </>
                     )}
                   </button>
 
-                  {/* Error Alert Display */}
                   {error && (
                     <div
                       role="alert"
-                      className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center gap-2 mt-2"
+                      className="p-3 rounded bg-critical-container text-on-critical-container border border-critical/30 text-body-sm flex items-center gap-2"
                     >
-                      <span className="material-symbols-outlined text-[16px] text-red-600 dark:text-red-400">
+                      <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
                         error
                       </span>
                       <span>{error}</span>
@@ -342,8 +330,7 @@ export function LoginForm() {
                   )}
                 </form>
 
-                {/* Registration notice */}
-                <div className="pt-2 text-center text-xs text-on-surface-variant">
+                <div className="pt-2 text-center text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
                   <span>Need an account? </span>
                   <button
                     type="button"
@@ -352,7 +339,7 @@ export function LoginForm() {
                       setSuccessNotice(undefined);
                       setMode("register");
                     }}
-                    className="text-forest-700 dark:text-forest-400 font-medium hover:underline focus:outline-none cursor-pointer"
+                    className="text-light-primary dark:text-dark-primary font-label font-semibold hover:underline focus:outline-none cursor-pointer"
                   >
                     Create an account
                   </button>
@@ -360,18 +347,16 @@ export function LoginForm() {
               </div>
             )}
 
-            {/* Bottom Compliance Box */}
-            <div className="mt-8 pt-4 border-t border-warm-300 dark:border-[#243027] text-[11px] text-on-surface-variant flex items-center justify-between font-mono">
-              <span>Security: TLS 1.3 / JWT</span>
-              <span>Station: SEC-04</span>
+            <div className="mt-8 pt-4 border-t border-light-border dark:border-dark-border text-mono-sm text-light-text-secondary dark:text-dark-text-secondary flex items-center justify-between font-mono">
+              <span>Auth: Bearer JWT</span>
+              <span>AgroPredict Gateway</span>
             </div>
-          </div>
+          </section>
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full py-4 text-center text-xs text-on-surface-variant font-mono border-t border-warm-400/60 dark:border-[#222d26]">
-        Agricultural Intelligence Platform · Precision Field Telemetry &amp; Crop Analysis
+      <footer className="w-full py-4 px-4 text-center text-body-sm text-light-text-secondary dark:text-dark-text-secondary font-body border-t border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface">
+        AgroPredict — Precision Agriculture, Physical Telemetry &amp; Crop Suitability Intelligence
       </footer>
     </div>
   );

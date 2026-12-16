@@ -29,6 +29,11 @@ def _build_settings(tmp_path, **overrides) -> Settings:
         "seed_operator_password": TEST_OPERATOR[1],
         "seed_viewer_username": TEST_VIEWER[0],
         "seed_viewer_password": TEST_VIEWER[1],
+        "serial_enabled": False,
+        "background_workers_enabled": False,
+        "ai_provider": "none",
+        "ai_api_key": "",
+        "ai_model": "",
     }
     base.update(overrides)
     return Settings(**base)

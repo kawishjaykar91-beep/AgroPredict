@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from greenhouse.db import Base
@@ -44,6 +44,49 @@ class Reading(Base):
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True, default=None)
 
     __table_args__ = (Index("ix_readings_type_timestamp", "type", "timestamp"),)
+
+    # Dynamic provenance properties (Zero-migration database compatibility)
+    @property
+    def ingested_at(self) -> datetime:
+        if hasattr(self, "_ingested_at") and self._ingested_at is not None:
+            ts = self._ingested_at
+        else:
+            ts = self.timestamp
+        if ts is not None and ts.tzinfo is None:
+            return ts.replace(tzinfo=UTC)
+        return ts
+
+    @ingested_at.setter
+    def ingested_at(self, value: datetime | None) -> None:
+        self._ingested_at = value
+
+    @property
+    def sensor_measurement_time(self) -> datetime | None:
+        if hasattr(self, "_sensor_measurement_time"):
+            ts = self._sensor_measurement_time
+        elif self.source == "esp32":
+            return None
+        else:
+            ts = self.timestamp
+        if ts is not None and ts.tzinfo is None:
+            return ts.replace(tzinfo=UTC)
+        return ts
+
+    @sensor_measurement_time.setter
+    def sensor_measurement_time(self, value: datetime | None) -> None:
+        self._sensor_measurement_time = value
+
+    @property
+    def sensor_measurement_status(self) -> str:
+        if hasattr(self, "_sensor_measurement_status") and self._sensor_measurement_status is not None:
+            return self._sensor_measurement_status
+        if self.source == "esp32":
+            return "unrecorded_mcu_clock"
+        return "available"
+
+    @sensor_measurement_status.setter
+    def sensor_measurement_status(self, value: str | None) -> None:
+        self._sensor_measurement_status = value
 
 
 class WeatherObservation(Base):
@@ -158,3 +201,63 @@ class RiskAssessmentRecord(Base):
     assessed_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)
 
     __table_args__ = (Index("ix_risk_crop_assessed", "crop_id", "assessed_at"),)
+
+
+class AiConversation(Base):
+    """Per-user agricultural AI chatbot conversation session."""
+
+    __tablename__ = "ai_conversations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200), default="New Agricultural Consultation")
+    crop_id: Mapped[str] = mapped_column(String(32), default="wheat")
+    growth_stage: Mapped[str] = mapped_column(String(64), default="vegetative")
+    field_id: Mapped[str] = mapped_column(String(64), default="default")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, index=True)
+
+
+class AiMessage(Base):
+    """One turn inside an AI conversation, including data-source transparency metadata."""
+
+    __tablename__ = "ai_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("ai_conversations.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(16))  # "user" | "assistant"
+    content: Mapped[str] = mapped_column(Text)
+    metadata_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)
+
+
+class AiInsightRecord(Base):
+    """Persisted AI-generated agricultural insight snapshot owned by a user."""
+
+    __tablename__ = "ai_insights"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    field_id: Mapped[str] = mapped_column(String(64), default="default")
+    crop_id: Mapped[str] = mapped_column(String(32), index=True)
+    growth_stage: Mapped[str] = mapped_column(String(64), default="vegetative")
+    focus: Mapped[str] = mapped_column(String(32), default="all")
+    status: Mapped[str] = mapped_column(String(24), default="generated")  # "generated" | "unavailable" | "error"
+    provider: Mapped[str] = mapped_column(String(32), default="none")
+    model: Mapped[str] = mapped_column(String(64), default="")
+    payload_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)
+
+
+class AiUsageEvent(Base):
+    """Application-tracked AI model request counters (distinct from official provider quotas)."""
+
+    __tablename__ = "ai_usage_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    model: Mapped[str] = mapped_column(String(64), index=True)
+    endpoint: Mapped[str] = mapped_column(String(32), default="chat")  # "chat" | "insights"
+    status: Mapped[str] = mapped_column(String(32), default="success")  # "success" | "quota_exceeded" | "unavailable"
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, index=True)

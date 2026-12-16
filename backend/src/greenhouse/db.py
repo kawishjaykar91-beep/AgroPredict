@@ -61,6 +61,13 @@ def create_engine_for(database_url: str) -> Engine:
     engine_kwargs: dict[str, object] = {"future": True}
     if database_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
+        connect_args["timeout"] = 30
+        if database_url in ("sqlite:///:memory:", "sqlite://", "sqlite:///:memory:?cache=shared"):
+            from sqlalchemy.pool import StaticPool
+            engine_kwargs["poolclass"] = StaticPool
+        else:
+            from sqlalchemy.pool import NullPool
+            engine_kwargs["poolclass"] = NullPool
     else:
         # Enable connection health checks for cloud PostgreSQL (e.g. Render / Supabase)
         engine_kwargs["pool_pre_ping"] = True

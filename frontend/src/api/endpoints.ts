@@ -10,12 +10,15 @@ import type {
   RegisterPayload,
   RegisterResponse,
   SensorType,
+  SerialStatus,
   Threshold,
   UserProfile,
 } from "../types/api";
 
 export const api = {
   health: (signal?: AbortSignal) => apiRequest<HealthStatus>("/api/health", { signal }),
+
+  serialStatus: (signal?: AbortSignal) => apiRequest<SerialStatus>("/api/serial/status", { signal }),
 
   login: (username: string, password: string) =>
     apiRequest<LoginResponse>("/api/auth/login", {
@@ -86,9 +89,108 @@ export const api = {
   getWeatherForecast: (lat: number, lon: number, days = 7, signal?: AbortSignal) =>
     apiRequest<import("../types/api").WeatherForecastHour[]>(`/api/weather/forecast?lat=${lat}&lon=${lon}&days=${days}`, { signal }),
 
-  getCropRisk: (cropId: string, fieldId = "default", signal?: AbortSignal) =>
-    apiRequest<import("../types/api").CropRiskSummary>(`/api/risk/${cropId}?field_id=${fieldId}`, { signal }),
+  getCropRisk: ((cropId: string, fieldId = "default", arg3?: AbortSignal | string, arg4?: AbortSignal) => {
+    let stage: string | undefined;
+    let sig: AbortSignal | undefined;
+    if (typeof arg3 === "string") {
+      stage = arg3;
+      sig = arg4;
+    } else {
+      sig = arg3;
+    }
+    const url = stage
+      ? `/api/risk/${cropId}?field_id=${fieldId}&growth_stage=${encodeURIComponent(stage)}`
+      : `/api/risk/${cropId}?field_id=${fieldId}`;
+    return apiRequest<import("../types/api").CropRiskSummary>(url, { signal: sig });
+  }) as {
+    (cropId: string, fieldId?: string, signal?: AbortSignal): Promise<import("../types/api").CropRiskSummary>;
+    (cropId: string, fieldId: string, growthStage: string, signal?: AbortSignal): Promise<import("../types/api").CropRiskSummary>;
+  },
 
-  getCropRiskForecast: (cropId: string, fieldId = "default", hours = 72, signal?: AbortSignal) =>
-    apiRequest<import("../types/api").CropRiskSummary[]>(`/api/risk/${cropId}/forecast?field_id=${fieldId}&hours=${hours}`, { signal }),
+  getCropRiskForecast: ((cropId: string, fieldId = "default", hours = 72, arg4?: AbortSignal | string, arg5?: AbortSignal) => {
+    let stage: string | undefined;
+    let sig: AbortSignal | undefined;
+    if (typeof arg4 === "string") {
+      stage = arg4;
+      sig = arg5;
+    } else {
+      sig = arg4;
+    }
+    const url = stage
+      ? `/api/risk/${cropId}/forecast?field_id=${fieldId}&hours=${hours}&growth_stage=${encodeURIComponent(stage)}`
+      : `/api/risk/${cropId}/forecast?field_id=${fieldId}&hours=${hours}`;
+    return apiRequest<import("../types/api").CropRiskSummary[]>(url, { signal: sig });
+  }) as {
+    (cropId: string, fieldId?: string, hours?: number, signal?: AbortSignal): Promise<import("../types/api").CropRiskSummary[]>;
+    (cropId: string, fieldId: string, hours: number, growthStage: string, signal?: AbortSignal): Promise<import("../types/api").CropRiskSummary[]>;
+  },
+
+  getIrrigationAdvisory: (cropId?: string, growthStage?: string, fieldId = "default", signal?: AbortSignal) => {
+    const search = new URLSearchParams();
+    search.set("field_id", fieldId);
+    if (cropId) search.set("crop_id", cropId);
+    if (growthStage) search.set("growth_stage", growthStage);
+    return apiRequest<import("../types/api").IrrigationAdvisory>(`/api/irrigation/advisory?${search.toString()}`, { signal });
+  },
+
+  /* Disease Management API */
+  getDiseaseManagement: (cropId: string, signal?: AbortSignal) =>
+    apiRequest<import("../types/api").DiseaseManagement[]>(`/api/diseases/${cropId}/management`, { signal }),
+
+  /* AI Insights & Chatbot API */
+  getAiStatus: (signal?: AbortSignal) =>
+    apiRequest<import("../types/api").AiProviderStatus>("/api/ai/status", { signal }),
+
+  generateAiInsights: (payload: {
+    crop_id?: import("../types/api").CropId;
+    growth_stage?: string;
+    field_id?: string;
+    focus?: import("../types/api").AiInsightsFocus;
+    model?: import("../types/api").ApprovedGeminiModel;
+  }) =>
+    apiRequest<import("../types/api").AiInsightsResponse>("/api/ai/insights", {
+      method: "POST",
+      body: payload,
+    }),
+
+  listAiInsightsHistory: (limit = 5, signal?: AbortSignal) =>
+    apiRequest<import("../types/api").AiInsightsResponse[]>(`/api/ai/insights/history?limit=${limit}`, { signal }),
+
+  listAiConversations: (limit = 30, signal?: AbortSignal) =>
+    apiRequest<import("../types/api").AiConversation[]>(`/api/ai/conversations?limit=${limit}`, { signal }),
+
+  createAiConversation: (payload: {
+    title?: string;
+    crop_id: import("../types/api").CropId;
+    growth_stage: string;
+    field_id?: string;
+  }) =>
+    apiRequest<import("../types/api").AiConversation>("/api/ai/conversations", {
+      method: "POST",
+      body: payload,
+    }),
+
+  getAiConversation: (conversationId: number, signal?: AbortSignal) =>
+    apiRequest<import("../types/api").AiConversationDetail>(`/api/ai/conversations/${conversationId}`, { signal }),
+
+  deleteAiConversation: (conversationId: number) =>
+    apiRequest<void>(`/api/ai/conversations/${conversationId}`, {
+      method: "DELETE",
+    }),
+
+  sendAiChatMessage: (
+    conversationId: number,
+    payload: {
+      message: string;
+      model?: import("../types/api").ApprovedGeminiModel;
+      crop_id?: import("../types/api").CropId;
+      growth_stage?: string;
+      from_date?: string;
+      to_date?: string;
+    },
+  ) =>
+    apiRequest<import("../types/api").AiChatTurnResponse>(`/api/ai/conversations/${conversationId}/messages`, {
+      method: "POST",
+      body: payload,
+    }),
 };

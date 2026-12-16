@@ -9,9 +9,9 @@ export function ThemeToggle() {
       aria-label={label}
       title={label}
       onClick={toggle}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-warm-100 hover:bg-warm-200 border border-warm-400/80 dark:bg-[#1a231e] dark:hover:bg-[#222d27] dark:border-[#2f3c34] text-on-surface-variant hover:text-forest-600 dark:hover:text-forest-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-500/30 cursor-pointer shadow-xs"
+      className="inline-flex h-9 w-9 items-center justify-center rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary/30 cursor-pointer shrink-0"
     >
-      <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
         {theme === "dark" ? "light_mode" : "dark_mode"}
       </span>
     </button>

@@ -1,5 +1,5 @@
 import { screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api/endpoints";
 import { CropIntelligencePanel } from "../src/components/CropIntelligencePanel";
 import { renderWithProviders } from "./helpers";
@@ -10,10 +10,14 @@ vi.mock("../src/api/endpoints", () => ({
     getCropRisk: vi.fn(),
     getCropRiskForecast: vi.fn(),
     updateCropConfig: vi.fn(),
+    getIrrigationAdvisory: vi.fn(),
   },
 }));
 
 describe("<CropIntelligencePanel />", () => {
+  beforeEach(() => {
+    vi.mocked(api.getIrrigationAdvisory).mockResolvedValue(null as any);
+  });
   it("displays historical trends and forecast assumptions", async () => {
     vi.mocked(api.getCropConfig).mockResolvedValue({
       field_id: "default",
@@ -204,5 +208,105 @@ describe("<CropIntelligencePanel />", () => {
         longitude: 78
       }));
     });
+  });
+
+  it("displays lethal heat shock alert banner, VPD diagnostics, and all 4 diseases", async () => {
+    vi.mocked(api.getCropConfig).mockResolvedValue({
+      field_id: "default",
+      crop_id: "rice",
+      latitude: 20,
+      longitude: 78,
+      location_name: "test",
+      growth_stage: "heading",
+      updated_at: "2024-01-01T00:00:00Z",
+    });
+
+    vi.mocked(api.getCropRiskForecast).mockResolvedValue([]);
+
+    vi.mocked(api.getCropRisk).mockResolvedValue({
+      crop: "rice",
+      crop_name: "Rice / Paddy",
+      assessed_at: new Date().toISOString(),
+      overall_risk: "low",
+      heat_stress: "lethal_heat_shock",
+      heat_stress_detail: "CRITICAL LETHAL HEAT SHOCK: Measured temperature (75.0 °C) exceeds biological survival limit (48 °C).",
+      vpd_kpa: 19.25,
+      vpd_status: "extreme_transpirational_stress",
+      microclimate_delta_c: 49.0,
+      diseases: [
+        {
+          disease: "Rice Blast (Magnaporthe oryzae)",
+          crop: "rice",
+          risk_level: "low",
+          confidence: "high",
+          suitability_score: 0.0,
+          factors: [{ name: "Temperature", value: 75.0, unit: "°C", contribution: "favorable", detail: "75.0 °C exceeds lethal pathogen survival limit (50 °C); spores inactivated", source: "BMP280" }],
+          limitations: [],
+          recommendation: "Pathogen suppressed by extreme heat.",
+          assessed_at: new Date().toISOString(),
+        },
+        {
+          disease: "Brown Spot (Bipolaris oryzae)",
+          crop: "rice",
+          risk_level: "low",
+          confidence: "high",
+          suitability_score: 0.0,
+          factors: [],
+          limitations: [],
+          recommendation: "Pathogen suppressed by extreme heat.",
+          assessed_at: new Date().toISOString(),
+        },
+        {
+          disease: "Sheath Blight (Rhizoctonia solani)",
+          crop: "rice",
+          risk_level: "low",
+          confidence: "high",
+          suitability_score: 0.0,
+          factors: [],
+          limitations: [],
+          recommendation: "Pathogen suppressed by extreme heat.",
+          assessed_at: new Date().toISOString(),
+        },
+        {
+          disease: "Bacterial Leaf Blight (Xanthomonas oryzae)",
+          crop: "rice",
+          risk_level: "low",
+          confidence: "high",
+          suitability_score: 0.0,
+          factors: [],
+          limitations: [],
+          recommendation: "Pathogen suppressed by extreme heat.",
+          assessed_at: new Date().toISOString(),
+        },
+      ],
+      irrigation_advice: "Irrigate immediately",
+      water_stress: "none",
+      data_freshness: "local sensors: live",
+      missing_inputs: [],
+      data_provenance: [],
+      provenance_summary: "live",
+      historical_trends: [],
+      scenario_assumptions: [],
+    });
+
+    renderWithProviders(<CropIntelligencePanel />);
+
+    // 1. Emergency heat shock banner must be displayed
+    expect(await screen.findByText(/Emergency: Lethal Crop Heat Shock/i)).toBeInTheDocument();
+    expect(screen.getByText(/Measured temperature \(75\.0 °C\) exceeds biological survival limit/i)).toBeInTheDocument();
+
+    // 2. VPD and Microclimate Offset diagnostics
+    expect(screen.getByText(/19\.25 kPa/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+49\.0 °C/i)).toBeInTheDocument();
+
+    // 3. All 4 monitored diseases must be present in the document
+    expect(screen.getByText(/Monitored Pathogens \(4\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Rice Blast/i)).toBeInTheDocument();
+    expect(screen.getByText(/Brown Spot/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sheath Blight/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bacterial Leaf Blight/i)).toBeInTheDocument();
+
+    // 4. Thermal suppression notification
+    expect(screen.getByText(/Infection processes suppressed by ambient thermal regime/i)).toBeInTheDocument();
   });
 });

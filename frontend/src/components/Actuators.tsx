@@ -39,53 +39,55 @@ function ActuatorRow({ actuator }: { actuator: Actuator }) {
   return (
     <div
       data-testid={`actuator-row-${actuator.id}`}
-      className="flex items-center justify-between rounded-md border border-warm-300 dark:border-[#27322a] bg-warm-50 dark:bg-[#121914] p-3 transition-colors hover:border-forest-500/40"
+      className="flex items-center justify-between gap-3 rounded-lg border border-light-border dark:border-dark-border bg-light-surface-section dark:bg-dark-surface-section p-3.5 transition-colors"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         <div
-          className={`w-9 h-9 rounded-md flex items-center justify-center border ${
+          className={`w-10 h-10 rounded flex items-center justify-center border shrink-0 ${
             isOn
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300 shadow-xs"
-              : "bg-warm-100 border-warm-300 text-on-surface-variant dark:bg-[#1a231e] dark:border-[#2b382f]"
+              ? "bg-success-container border-success/30 text-on-success-container"
+              : "bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-light-text-secondary dark:text-dark-text-secondary"
           }`}
         >
-          <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
             {ACTUATOR_ICONS[actuator.id]}
           </span>
         </div>
-        <div>
-          <div className="font-headline text-xs font-semibold text-forest-900 dark:text-warm-100">
+        <div className="min-w-0">
+          <div className="font-headline text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
             {ACTUATOR_LABELS[actuator.id]}
           </div>
           <div
-            className={`font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 mt-0.5 ${
-              isOn ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-on-surface-variant"
+            className={`font-mono text-mono-sm uppercase tracking-wider flex items-center gap-1.5 mt-0.5 ${
+              isOn
+                ? "text-success dark:text-dark-primary font-semibold"
+                : "text-light-text-secondary dark:text-dark-text-secondary"
             }`}
             data-testid={`actuator-state-${actuator.id}`}
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isOn ? "bg-emerald-600" : "bg-warm-400"
+              className={`w-2 h-2 rounded-full ${
+                isOn ? "bg-success" : "bg-light-outline dark:bg-dark-outline"
               }`}
+              aria-hidden="true"
             />
             <span>{isOn ? "Active · ON" : "Standby · OFF"}</span>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="shrink-0">
         {canControl ? (
           <Button
             variant={isOn ? "secondary" : "primary"}
             loading={mutation.isPending}
             onClick={() => mutation.mutate(isOn ? "off" : "on")}
             aria-label={`Turn ${isOn ? "off" : "on"} ${ACTUATOR_LABELS[actuator.id]}`}
-            className="px-3 py-1 text-xs font-mono"
           >
             {isOn ? "Turn Off" : "Turn On"}
           </Button>
         ) : (
-          <span className="text-[11px] font-mono text-on-surface-variant italic">
+          <span className="font-mono text-mono-sm text-light-text-secondary dark:text-dark-text-secondary italic">
             Read-only
           </span>
         )}
@@ -109,27 +111,27 @@ export function Actuators() {
   }
 
   return (
-    <Card title="Environmental Actuator Controls">
+    <Card
+      title="Environmental Actuator Controls"
+      subtitle="Manual relay control for connected fan, pump, and lighting equipment."
+    >
       {!canControl && (
-        <p className="mb-3 rounded-md bg-warm-100 dark:bg-[#1a231e] border border-warm-300 dark:border-[#2b382f] p-2 text-xs font-mono text-on-surface-variant">
+        <p className="mb-3 rounded bg-warning-container text-on-warning-container border border-warning/30 px-3 py-2 text-body-sm font-body">
           Viewers have read-only access. Operator credentials are required to toggle equipment.
         </p>
       )}
       {isLoading && (
-        <div className="flex h-32 items-center justify-center font-mono text-xs text-on-surface-variant">
-          <span className="inline-flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-forest-600 animate-pulse"></span>
-            Loading actuators...
-          </span>
+        <div className="flex h-32 items-center justify-center font-mono text-mono-sm text-light-text-secondary">
+          Loading actuators...
         </div>
       )}
       {isError && (
-        <div className="rounded-md border border-red-200 bg-red-50 dark:bg-red-950/40 p-3 text-xs font-mono text-red-700 dark:text-red-300">
+        <div className="rounded border border-critical/30 bg-critical-container text-on-critical-container p-3 text-body-sm font-body">
           Could not load actuators.
         </div>
       )}
       {!isLoading && !isError && (
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
           {ACTUATOR_IDS.map((id) => {
             const actuator = actuatorsById.get(id) ?? {
               id,

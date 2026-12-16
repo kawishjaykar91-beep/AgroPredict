@@ -9,16 +9,33 @@
     height: 100%;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
   body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #fbfbfa;
-    color: #19221d;
+    background-color: #FAFBF8;
+    color: #252D29;
   }
 
   .dark body {
-    background-color: #0e1411;
-    color: #e2e8e4;
+    background-color: #111613;
+    color: #E6EDE8;
   }
 }
 
@@ -31,6 +48,10 @@
   letter-spacing: normal;
   text-transform: none;
   display: inline-block;
+  width: 1em;
+  height: 1em;
+  box-sizing: content-box;
+  overflow: hidden;
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;
@@ -39,33 +60,37 @@
   vertical-align: middle;
 }
 
-/* Minimalist product scrollbar */
+.material-symbol-filled {
+  font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 20;
+}
+
+/* Precision agriculture scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f3ee;
+  background: #F3F5F1;
 }
 
 .dark ::-webkit-scrollbar-track {
-  background: #111814;
+  background: #181F1B;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d4d9cf;
+  background: #D6E0D7;
   border-radius: 3px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #27342d;
+  background: #2C3831;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b5beb0;
+  background: #89928C;
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #3a4b41;
+  background: #4D6256;
 }

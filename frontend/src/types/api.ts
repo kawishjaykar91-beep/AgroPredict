@@ -10,7 +10,9 @@ export type SensorType =
   | "soil_moisture_pct"
   | "rain_detected"
   | "water_level_pct"
-  | "rainfall_mm";
+  | "rainfall_mm"
+  | "rain_raw"
+  | "water_level_raw";
 
 export type ActuatorId = "fan" | "pump" | "light";
 
@@ -26,6 +28,8 @@ export const SENSOR_TYPES: readonly SensorType[] = [
   "rain_detected",
   "water_level_pct",
   "rainfall_mm",
+  "rain_raw",
+  "water_level_raw",
 ] as const;
 
 export const ACTUATOR_IDS: readonly ActuatorId[] = ["fan", "pump", "light"] as const;
@@ -39,7 +43,7 @@ export interface Reading {
   timestamp: string; // ISO 8601 (observation/measurement time)
   created_at: string; // ISO 8601 (backend record time)
   retrieved_at?: string | null; // ISO 8601 (external fetch time, if applicable)
-  
+
   // Provenance fields
   source: string;
   kind: string;
@@ -73,10 +77,22 @@ export interface Actuator {
   updated_at: string; // ISO 8601
 }
 
+export interface SerialStatus {
+  enabled: boolean;
+  port: string;
+  baud_rate: number;
+  connected: boolean;
+  status: "connected" | "disconnected" | "port_busy" | "reconnecting" | "disabled";
+  error: string | null;
+  last_reading_time: string | null;
+  readings_count: number;
+}
+
 export interface HealthStatus {
   status: "ok";
   version: string;
   uptime_seconds: number;
+  serial?: SerialStatus | null;
 }
 
 export type Role = "viewer" | "operator";
@@ -134,7 +150,12 @@ export interface ActuatorEvent {
   data: Actuator;
 }
 
-export type WSEvent = ReadingEvent | AlertEvent | ActuatorEvent;
+export interface SerialStatusEvent {
+  type: "serial_status";
+  data: SerialStatus;
+}
+
+export type WSEvent = ReadingEvent | AlertEvent | ActuatorEvent | SerialStatusEvent;
 
 /* Display helpers */
 
@@ -142,10 +163,12 @@ export const SENSOR_LABELS: Record<SensorType, string> = {
   air_temperature_c: "Air Temperature",
   pressure_hpa: "Air Pressure",
   illuminance_lux: "Illuminance",
-  soil_moisture_pct: "Soil Moisture",
-  rain_detected: "Rain Detected",
+  soil_moisture_pct: "Soil Moisture (Capacitive %)",
+  rain_detected: "Surface Wetness Detected",
   water_level_pct: "Water Level",
   rainfall_mm: "Rainfall",
+  rain_raw: "Surface Wetness (HW-103 ADC)",
+  water_level_raw: "Water Level (ADC)",
 };
 
 export const SENSOR_UNITS: Record<SensorType, string> = {
@@ -156,6 +179,8 @@ export const SENSOR_UNITS: Record<SensorType, string> = {
   rain_detected: "", // binary
   water_level_pct: "%",
   rainfall_mm: "mm",
+  rain_raw: "ADC",
+  water_level_raw: "ADC",
 };
 
 export const ACTUATOR_LABELS: Record<ActuatorId, string> = {
@@ -204,6 +229,38 @@ export interface RiskFactor {
   source: string | null;
 }
 
+export interface DiseaseSolutionItem {
+  title: string;
+  description: string;
+  cost_category: "low" | "moderate" | "high";
+  expected_benefit: string;
+  limitations: string;
+  timing: "preventive" | "scouting_and_intervention" | "curative_support";
+  suitable_stages: string[];
+  reference_source: string;
+}
+
+export interface DiseaseSolutionCategories {
+  low_cost: DiseaseSolutionItem[];
+  organic_biological: DiseaseSolutionItem[];
+  chemical: DiseaseSolutionItem[];
+  advanced_professional: DiseaseSolutionItem[];
+}
+
+export interface DiseaseManagement {
+  disease: string;
+  crop: CropId;
+  pathogen: string;
+  overview: string;
+  favorable_conditions: string;
+  scouting_symptoms: string[];
+  preventive_management: string;
+  recommended_approaches: string;
+  when_to_investigate: string;
+  solutions: DiseaseSolutionCategories;
+  uncertainty_disclosure: string;
+}
+
 export interface DiseaseRisk {
   disease: string;
   crop: CropId;
@@ -213,7 +270,9 @@ export interface DiseaseRisk {
   limitations: string[];
   recommendation: string;
   assessed_at: string; // ISO 8601
-  
+  suitability_score?: number | null; // 0-100%
+  management?: DiseaseManagement | null;
+
   // Forecast fields
   horizon_hours?: number;
   forecast_time?: string;
@@ -246,13 +305,24 @@ export interface CropRiskSummary {
   diseases: DiseaseRisk[];
   irrigation_advice: string;
   water_stress: "none" | "mild" | "moderate" | "severe";
+  heat_stress?: "optimal" | "mild_heat_stress" | "severe_heat_stress" | "lethal_heat_shock" | "cold_stress" | "frost_risk";
+  heat_stress_detail?: string;
+  vpd_kpa?: number | null;
+  vpd_status?: string | null;
+  vpd_detail?: string | null;
+  vpd_source?: string | null;
+  vpd_temp_c?: number | null;
+  vpd_temp_source?: string | null;
+  vpd_rh_pct?: number | null;
+  vpd_rh_source?: string | null;
+  microclimate_delta_c?: number | null;
   data_freshness: string;
   missing_inputs: string[];
   data_provenance: DataProvenance[];
   provenance_summary: string;
   historical_trends: HistoricalTrend[];
   scenario_assumptions: string[];
-  
+
   // Forecast fields
   horizon_hours?: number;
   forecast_time?: string;
@@ -283,4 +353,140 @@ export interface WeatherForecastHour {
   wind_speed_10m: number | null;
   cloud_cover: number | null;
   weather_code: number | null;
+}
+
+export interface DailyIrrigationForecast {
+  date: string;
+  et0_mm: number;
+  kc: number;
+  etc_mm: number;
+  precipitation_mm: number;
+  effective_precip_mm: number;
+  net_water_demand_mm: number;
+}
+
+export interface IrrigationAdvisory {
+  crop_id: string;
+  crop_name: string;
+  growth_stage: string;
+  kc: number;
+  et0_today_mm: number;
+  etc_today_mm: number;
+  precipitation_today_mm: number;
+  net_water_demand_today_mm: number;
+  forecast_et0_3day_mm: number;
+  forecast_etc_3day_mm: number;
+  forecast_net_water_demand_3day_mm: number;
+  et0_source: string;
+  soil_moisture_pct: number | null;
+  soil_moisture_timestamp: string | null;
+  soil_moisture_source: string;
+  optimal_soil_moisture_min: number;
+  optimal_soil_moisture_max: number;
+  moisture_status: "optimal" | "mild_deficit" | "severe_deficit" | "saturated" | "unavailable";
+  moisture_detail: string;
+  irrigation_recommended: boolean;
+  urgency: "none" | "low" | "medium" | "high";
+  advisory_message: string;
+  forecast_days: DailyIrrigationForecast[];
+  citations: string;
+  scientific_notes: string;
+}
+
+// ---------------------------------------------------------------------------
+// AI Insights & Chatbot Types
+// ---------------------------------------------------------------------------
+
+export type ApprovedGeminiModel = "gemini-3.8-flash" | "gemini-3.5-flash-lite";
+
+export interface AiModelUsageInfo {
+  id: ApprovedGeminiModel;
+  display_name: string;
+  badge: string;
+  intended_for: string;
+  usage_today: number;
+  quota_errors_today: number;
+  last_quota_error_at: string | null;
+  usage_note: string;
+}
+
+export interface AiProviderStatus {
+  provider: string;
+  model: string;
+  available: boolean;
+  reason: string | null;
+  approved_models?: AiModelUsageInfo[];
+  quota_disclaimer?: string;
+}
+
+export type AiInsightsFocus =
+  | "all"
+  | "environment"
+  | "crop_health"
+  | "forecast"
+  | "water_management";
+
+export interface AiInsightsResponse {
+  status: "generated" | "unavailable" | "error";
+  ai_available: boolean;
+  provider: string;
+  model: string;
+  error: string | null;
+  error_code?: string | null;
+  crop_id: string;
+  growth_stage: string;
+  focus: AiInsightsFocus;
+  generated_at: string;
+  environmental_insight: string | null;
+  crop_health_insight: string | null;
+  forecast_insight: string | null;
+  water_management_insight: string | null;
+  key_takeaways: string[];
+  deterministic_facts: string[];
+  data_provenance_notes: string[];
+  missing_or_stale_warnings: string[];
+}
+
+export interface AiConversation {
+  id: number;
+  title: string;
+  crop_id: string;
+  growth_stage: string;
+  field_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiChatTransparency {
+  sources_used: string[];
+  time_period: string;
+  data_classifications: string[];
+  assumptions_and_missing: string[];
+  ai_available: boolean;
+  ai_status: string;
+  provider: string;
+  model: string;
+  model_display_name?: string;
+  error: string | null;
+  error_code?: string | null;
+}
+
+export interface AiMessage {
+  id: number;
+  conversation_id: number;
+  role: "user" | "assistant";
+  content: string;
+  transparency: AiChatTransparency | null;
+  created_at: string;
+}
+
+export interface AiConversationDetail {
+  conversation: AiConversation;
+  messages: AiMessage[];
+}
+
+export interface AiChatTurnResponse {
+  conversation: AiConversation;
+  user_message: AiMessage;
+  assistant_message: AiMessage;
 }

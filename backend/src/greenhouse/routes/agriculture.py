@@ -10,13 +10,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, or_, select
 from sqlalchemy.orm import Session
 
-from greenhouse import risk_engine, weather
-from greenhouse.deps import get_current_user_model, get_db, require_role
+from greenhouse import disease_management, irrigation, risk_engine, weather
+from greenhouse.config import Settings
+from greenhouse.deps import get_current_user_model, get_db, get_settings, require_role
 from greenhouse.models import CropConfig, Reading, RiskAssessmentRecord, User, WeatherObservation
 from greenhouse.risk_engine import InputBundle, assess_crop
 from greenhouse.schemas import (
     CropProfileOut,
     CropRiskSummaryOut,
+    DiseaseManagementOut,
+    IrrigationAdvisoryOut,
     WeatherCurrentOut,
     WeatherForecastHourOut,
 )
@@ -172,7 +175,7 @@ async def get_crop_config(
 
 @router.put(
     "/api/crops/config",
-    dependencies=[Depends(require_role("operator"))],
+    dependencies=[Depends(require_role("viewer"))],
 )
 async def update_crop_config(
     field_id: str = Query(default="default"),
@@ -197,7 +200,16 @@ async def update_crop_config(
     db.commit()
     db.refresh(cfg)
 
-    return {"status": "updated", "field_id": cfg.field_id, "crop_id": cfg.crop_id}
+    return {
+        "status": "updated",
+        "field_id": cfg.field_id,
+        "crop_id": cfg.crop_id,
+        "latitude": cfg.latitude,
+        "longitude": cfg.longitude,
+        "location_name": cfg.location_name,
+        "growth_stage": cfg.growth_stage,
+        "updated_at": cfg.updated_at.isoformat(),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -205,12 +217,21 @@ async def update_crop_config(
 # ---------------------------------------------------------------------------
 
 
-def _build_input_bundle(db: Session, cfg: CropConfig, user_id: int | None = None) -> InputBundle:
+def _build_input_bundle(
+    db: Session,
+    cfg: CropConfig,
+    user_id: int | None = None,
+    settings: Settings | None = None,
+) -> InputBundle:
     """Build an InputBundle from the latest local sensor readings + weather."""
     from datetime import timedelta
+    from greenhouse.config import Settings
+    from greenhouse.ingestion_service import resolve_station_owner_id
     from greenhouse.schemas import SensorType, DataProvenance, HistoricalTrend
     from typing import get_args
 
+    app_settings = settings or Settings()
+    station_owner_id = resolve_station_owner_id(db, app_settings)
     stale_threshold = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=30)
     provenance: list[DataProvenance] = []
     trends: list[HistoricalTrend] = []
@@ -255,7 +276,17 @@ def _build_input_bundle(db: Session, cfg: CropConfig, user_id: int | None = None
                 .order_by(desc(Reading.timestamp))
             ).scalars().all()
 
-        if not history:
+        if not history and station_owner_id is not None:
+            history = db.execute(
+                select(Reading)
+                .where(Reading.type == sensor_type)
+                .where(Reading.owner_id == station_owner_id)
+                .where(Reading.timestamp >= start_24h)
+                .where(Reading.quality == "good")
+                .order_by(desc(Reading.timestamp))
+            ).scalars().all()
+
+        if not history and sensor_type != "soil_moisture_pct":
             # Fall back to explicitly designated public reference data (owner_id is None AND is_simulated is True)
             history = db.execute(
                 select(Reading)
@@ -277,6 +308,15 @@ def _build_input_bundle(db: Session, cfg: CropConfig, user_id: int | None = None
                 quality=latest.quality,
                 timestamp=latest.timestamp,
                 age_seconds=age
+            ))
+        elif sensor_type == "soil_moisture_pct":
+            provenance.append(DataProvenance(
+                sensor_type=sensor_type,
+                source="unavailable",
+                is_simulated=False,
+                quality="missing",
+                timestamp=None,
+                age_seconds=None,
             ))
             
         trends.append(_calculate_trend(sensor_type, history))
@@ -411,8 +451,10 @@ def _build_input_bundle(db: Session, cfg: CropConfig, user_id: int | None = None
 async def get_crop_risk(
     crop_id: str,
     field_id: str = Query(default="default"),
+    growth_stage: str | None = Query(default=None),
     current_user: User = Depends(get_current_user_model),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
     """Compute and return environmental disease risk for a crop.
 
@@ -430,8 +472,9 @@ async def get_crop_risk(
     if cfg is None:
         raise HTTPException(status_code=404, detail=f"Field '{field_id}' not configured")
 
-    inputs = _build_input_bundle(db, cfg, user_id=current_user.id)
-    result = assess_crop(crop_id, inputs)
+    inputs = _build_input_bundle(db, cfg, user_id=current_user.id, settings=settings)
+    stage = growth_stage or (cfg.growth_stage if cfg else None)
+    result = assess_crop(crop_id, inputs, growth_stage=stage)
     return result
 
 
@@ -442,8 +485,10 @@ async def get_crop_risk_forecast(
     crop_id: str,
     field_id: str = Query(default="default"),
     hours: int = Query(default=72, ge=1, le=168),
+    growth_stage: str | None = Query(default=None),
     current_user: User = Depends(get_current_user_model),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> list[dict[str, Any]]:
     """Estimate forward risk using weather forecast.
 
@@ -469,6 +514,9 @@ async def get_crop_risk_forecast(
 
     # Get latest local sensor readings (use as static context for forecast)
     stale = datetime.now(UTC).replace(tzinfo=None)
+    from greenhouse.ingestion_service import resolve_station_owner_id
+    station_owner_id = resolve_station_owner_id(db, settings)
+
     def _get_latest(sensor_type: str) -> float | None:
         user_row = None
         if current_user.id is not None:
@@ -480,9 +528,24 @@ async def get_crop_risk_forecast(
             ).scalar_one_or_none()
         if user_row is not None:
             return user_row.value
+        if station_owner_id is not None:
+            station_row = db.execute(
+                select(Reading)
+                .where(Reading.type == sensor_type, Reading.owner_id == station_owner_id)
+                .order_by(desc(Reading.timestamp))
+                .limit(1)
+            ).scalar_one_or_none()
+            if station_row is not None:
+                return station_row.value
+        if sensor_type == "soil_moisture_pct":
+            return None
         fallback_row = db.execute(
             select(Reading)
-            .where(Reading.type == sensor_type, Reading.owner_id.is_(None))
+            .where(
+                Reading.type == sensor_type,
+                Reading.owner_id.is_(None),
+                or_(Reading.is_simulated.is_(True), Reading.source.in_(("simulator", "open-meteo", "nasa-power"))),
+            )
             .order_by(desc(Reading.timestamp))
             .limit(1)
         ).scalar_one_or_none()
@@ -539,7 +602,8 @@ async def get_crop_risk_forecast(
             scenario_assumptions=assumptions,
         )
 
-        risk_result = assess_crop(crop_id, fcast_inputs)
+        stage = growth_stage or (cfg.growth_stage if cfg else None)
+        risk_result = assess_crop(crop_id, fcast_inputs, growth_stage=stage, include_management=False)
         risk_result["horizon_hours"] = horizon_h
         risk_result["forecast_time"] = row_time_utc.isoformat()
         risk_result["kind"] = "forecast"
@@ -550,3 +614,60 @@ async def get_crop_risk_forecast(
         results.append(risk_result)
 
     return results
+
+
+# ---------------------------------------------------------------------------
+# Irrigation & Evapotranspiration endpoints
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/api/diseases/{crop_id}/management",
+    response_model=list[DiseaseManagementOut],
+    dependencies=[Depends(require_role("viewer"))],
+)
+async def get_crop_disease_management(crop_id: str) -> list[DiseaseManagementOut]:
+    """Return structured disease management & solution guides for a crop's monitored diseases."""
+    if crop_id not in risk_engine.CROP_PROFILES:
+        raise HTTPException(status_code=404, detail=f"Unknown crop: {crop_id}")
+    items = disease_management.list_crop_disease_management(crop_id)
+    return [DiseaseManagementOut.model_validate(item) for item in items]
+
+
+@router.get(
+    "/api/irrigation/advisory",
+    response_model=IrrigationAdvisoryOut,
+    dependencies=[Depends(require_role("viewer"))],
+)
+async def get_irrigation_advisory(
+    field_id: str = Query(default="default"),
+    crop_id: str | None = Query(default=None, pattern="^(rice|wheat|maize|sugarcane)$"),
+    growth_stage: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_model),
+) -> IrrigationAdvisoryOut:
+    """Return actionable irrigation intelligence combining FAO-56 ET0 and local soil moisture.
+
+    Calculates:
+      - Reference evapotranspiration ET0 (FAO-56 Penman-Monteith)
+      - Crop evapotranspiration ETc (Kc * ET0) based on crop and growth stage
+      - Soil moisture status from local capacitive probe
+      - Actionable irrigation recommendation and urgency
+    """
+    cfg = db.query(CropConfig).filter_by(field_id=field_id).first()
+    selected_crop = crop_id or (cfg.crop_id if cfg else "rice")
+    selected_stage = growth_stage or (cfg.growth_stage if cfg else "vegetative")
+    lat = cfg.latitude if cfg else 20.5937
+    lon = cfg.longitude if cfg else 78.9629
+
+    advisory_data = irrigation.generate_irrigation_advisory(
+        db=db,
+        crop_id=selected_crop,
+        growth_stage=selected_stage,
+        field_id=field_id,
+        lat=lat,
+        lon=lon,
+        user_id=current_user.id,
+    )
+    return IrrigationAdvisoryOut(**advisory_data)
+

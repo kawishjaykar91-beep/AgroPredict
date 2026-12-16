@@ -1,6 +1,8 @@
-# ESP32 Firmware — Agricultural Intelligence Platform
+# ESP32 USB Serial Firmware — Agricultural Intelligence Platform
 
-The plug-and-play Arduino sketch for the ESP32 microcontroller lives in [`firmware/greenhouse_esp32/`](greenhouse_esp32/).
+The plug-and-play Arduino sketch for the ESP32 microcontroller lives in [`firmware/greenhouse_esp32/greenhouse_esp32.ino`](greenhouse_esp32/greenhouse_esp32.ino).
+
+This firmware replaces Wi-Fi and HTTP telemetry with a direct, reliable **USB serial connection** between the ESP32 DevKit V1 and the laptop running the Agricultural Intelligence Platform backend.
 
 ---
 
@@ -8,96 +10,112 @@ The plug-and-play Arduino sketch for the ESP32 microcontroller lives in [`firmwa
 
 Target Board: **ESP32 DevKit V1 (30-pin / 36-pin)**
 
-| Sensor / Module | Measurement | Pin / Interface | Payload Key | Unit |
+| Sensor / Module | Measurement | Pin / Interface | Payload Type Key | Unit |
 | :--- | :--- | :--- | :--- | :--- |
 | **BMP280** | Temperature | I²C (SDA=GPIO 21, SCL=GPIO 22) | `air_temperature_c` | `C` |
 | **BMP280** | Pressure | I²C (SDA=GPIO 21, SCL=GPIO 22) | `pressure_hpa` | `hPa` |
 | **BH1750** | Light Intensity | I²C (SDA=GPIO 21, SCL=GPIO 22) | `illuminance_lux` | `lux` |
-| **HW-103** | Rain Detection | Analog ADC1 (GPIO 35) | `rain_detected` | `binary` (0/1) |
-| **Water Level**| Water Tank Depth | Analog ADC1 (GPIO 32) | `water_level_pct` | `%` (0–100) |
+| **HW-103** | Rain Detection | Analog ADC1 (GPIO 35) | `rain_raw` | `adc` (0–4095) |
+| **Water Level**| Water Tank Depth | Analog ADC1 (GPIO 32) | `water_level_raw` | `adc` (0–4095) |
 | **Capacitive Soil** | Soil Moisture | Analog ADC1 (GPIO 34) | *Skipped while faulty* | *Simulated in backend* |
-| **BOOT Button** | Config Portal Trigger | GPIO 0 (Hold 3s) | Setup AP trigger | — |
 
-> **Note on Soil Moisture**: The physical capacitive soil moisture sensor on this hardware is currently faulty. The firmware deliberately skips transmitting uncalibrated readings so the backend simulator feed maintains continuous, validated moisture metrics.
-
----
-
-## 2. Plug-and-Play Provisioning (No Source Code Edits)
-
-The firmware integrates **WiFiManager** and **ESP32 NVS (Preferences)** for persistent, zero-recompile network and backend configuration.
-
-### How Provisioning Works:
-1. **First Boot / Wi-Fi Unavailable**:
-   - The ESP32 automatically starts a secure WPA2 Wi-Fi Access Point:
-     - **SSID**: `AgriIntel-<MAC>` (e.g. `AgriIntel-A1B2`)
-     - **WPA2 Password**: Cryptographically random 12-character device-specific key generated from ESP32 hardware TRNG (`esp_random()`) and persisted in NVS.
-     - **Password Retrieval**: Never exposed in ordinary serial logs. To view it, the owner must either:
-       - Hold the physical **BOOT** button (GPIO 0) for 3 seconds, or
-       - Type `setup-key` in the USB Serial terminal (115 200 baud).
-     - **IP**: `192.168.4.1`
-2. **Captive Portal**:
-   - Connect your phone or laptop to `AgriIntel-<MAC>` using the WPA2 password. A captive portal popup will appear (or navigate to `http://192.168.4.1` in your browser).
-   - Click **Configure WiFi**.
-   - Select your local 2.4 GHz Wi-Fi SSID and enter the Wi-Fi password.
-   - Enter your configuration parameters:
-     - **Backend URL**: e.g. `https://agricultural-intelligence-backend.onrender.com` (or local LAN `http://192.168.1.50:8000`)
-     - **Device API Key**: Your personal Device Key copied from your logged-in dashboard (rendered as a password input; sent as `X-API-Key`)
-     - **Sensor ID**: e.g. `esp32-greenhouse-01`
-   - Click **Save**. SoftAP shuts down automatically once connected.
-3. **Persistent Flash Storage (NVS)**:
-   - Credentials and settings are saved to non-volatile flash memory using `Preferences.h`.
-   - The ESP32 reboots, connects to your Wi-Fi, and begins streaming live sensor readings.
-4. **On-Demand Configuration Mode**:
-   - To change Wi-Fi networks or point to a new backend URL at any time:
-     - **Option A**: Hold down the **BOOT** button (GPIO 0) on the ESP32 for **3 seconds**.
-     - **Option B**: Type `c` or `config` in the USB Serial Monitor (115 200 baud).
-     - **Option C (Factory Reset)**: Type `reset` in the Serial Monitor to wipe saved Wi-Fi and NVS settings.
+> **Note on Soil Moisture**: The physical capacitive soil moisture sensor on this hardware is faulty. The firmware deliberately skips transmitting uncalibrated readings so the backend simulator feed maintains continuous, validated moisture metrics.
+>
+> **Note on Raw ADC**: Rain and water-level readings are reported as authentic raw ADC integer values (`adc`) without uncalibrated millimetre or percentage conversions.
 
 ---
 
-## 3. HTTPS & TLS Security
+## 2. Telemetry Protocol (115 200 Baud)
 
-- **Strict Certificate Verification**: The firmware supports both `http://` (local testing) and `https://` (Render/production).
-- **Certificate Verification**: When connecting over `https://`, the firmware uses `esp_crt_bundle_attach` from the ESP-IDF root CA bundle (which validates Let's Encrypt, Google Trust Services, Cloudflare, DigiCert, etc.).
-- **Security Policy**: The firmware **never** calls `setInsecure()`, guaranteeing encrypted, authenticated transmission.
-- **Authentication**: When `API_KEY` is provided, requests include the `X-API-Key` header, validated by the backend with timing-safe constant-time comparisons (`hmac.compare_digest`).
+- **Transport**: USB Serial over the ESP32 DevKit V1 on-board CP210x / CH340 bridge.
+- **Baud Rate**: `115200` baud (8 data bits, no parity, 1 stop bit).
+- **Format**: Newline-delimited JSON (NDJSON) — exactly one JSON object per line terminated by `\n`.
+- **Diagnostic Safety**: Non-telemetry boot messages begin with `[DIAG]` so the backend serial bridge safely ignores them without JSON parse errors.
+
+### Example Telemetry Frame:
+```json
+{"sensor_id":"esp32-greenhouse-01","type":"air_temperature_c","value":25.40,"unit":"C","source":"esp32"}
+{"sensor_id":"esp32-greenhouse-01","type":"pressure_hpa","value":1012.35,"unit":"hPa","source":"esp32"}
+{"sensor_id":"esp32-greenhouse-01","type":"illuminance_lux","value":480.00,"unit":"lux","source":"esp32"}
+{"sensor_id":"esp32-greenhouse-01","type":"rain_raw","value":3450.00,"unit":"adc","source":"esp32"}
+{"sensor_id":"esp32-greenhouse-01","type":"water_level_raw","value":1240.00,"unit":"adc","source":"esp32"}
+```
 
 ---
 
-## 4. Required Arduino Libraries
+## 3. Required Arduino Libraries
 
 Before flashing, install these libraries in the Arduino IDE (**Tools** → **Manage Libraries...**):
 
-1. **WiFiManager** by tzapu (version ≥ 2.0.16)
-2. **ArduinoJson** by Benoît Blanchon (version ≥ 7.0)
-3. **Adafruit BMP280 Library** by Adafruit
-4. **Adafruit Unified Sensor** by Adafruit
-5. **BH1750** by Christopher Laws
-6. **ESP32 Core** by Espressif Systems (version ≥ 2.0.10 or 3.0+)
+1. **ArduinoJson** by Benoît Blanchon (version ≥ 6.20 or ≥ 7.0)
+2. **Adafruit BMP280 Library** by Adafruit
+3. **Adafruit Unified Sensor** by Adafruit
+4. **BH1750** by Christopher Laws
+5. **ESP32 Core** by Espressif Systems (version 3.x or 2.x)
+
+*(Wi-Fi, WiFiManager, and HTTPClient libraries are **no longer required** for USB operation).*
 
 ---
 
-## 5. First-Time Flashing Step-by-Step
+## 4. Flashing Step-by-Step (Arduino IDE)
 
 ### Using Arduino IDE 2.x:
-1. Connect your ESP32 DevKit V1 to your computer via micro-USB.
+1. Connect your ESP32 DevKit V1 to your laptop using a micro-USB cable.
 2. In Arduino IDE:
-   - Select **Tools** → **Board** → **esp32** → **ESP32 Dev Module**.
-   - Select **Tools** → **Port** → your ESP32's COM port (e.g. `COM3` on Windows).
-   - Set **Upload Speed**: `921600`.
+   - Select **Tools** → **Board** → **esp32** → **DOIT ESP32 DEVKIT V1** (or **ESP32 Dev Module**).
+   - Select **Tools** → **Port** → your ESP32's COM port (e.g. `COM9` on Windows).
+   - Set **Upload Speed**: `921600` (or `115200`).
    - Set **Flash Frequency**: `80MHz`.
 3. Open [`firmware/greenhouse_esp32/greenhouse_esp32.ino`](greenhouse_esp32/greenhouse_esp32.ino).
 4. Click **Upload** (`Ctrl + U`).
-   *(If your board does not auto-reset into bootloader, hold down the `BOOT` button when `Connecting......` appears in the terminal until uploading begins).*
-5. Open the **Serial Monitor** at **115 200 baud**.
-6. Connect to `AgriIntel-Setup` Wi-Fi on your phone and complete the captive portal setup!
+   *(If your board does not auto-reset into bootloader, hold down the physical `BOOT` button on the ESP32 when `Connecting......` appears until uploading starts).*
+5. **CRITICAL STEP**: **Close the Arduino IDE Serial Monitor**.
+   On Windows, a serial COM port can only be opened by **one program at a time**. If Arduino Serial Monitor is left open, the backend cannot access the port and will report `USB Port Busy`.
 
 ---
 
-## 6. Serial Commands Quick Reference
+## 5. Identifying the Correct Windows COM Port
 
-| Command | Action |
-| :--- | :--- |
-| `status` | Prints Wi-Fi connection, IP, RSSI, target backend URL, and sensor ID. |
-| `c` or `config` | Launches the `AgriIntel-Setup` captive portal for network reconfiguration. |
-| `reset` | Wipes saved NVS configuration and Wi-Fi credentials, then restarts. |
+To verify your ESP32's COM port:
+- **Using PowerShell**:
+  ```powershell
+  Get-CimInstance -ClassName Win32_SerialPort | Select-Object DeviceID, Name, Description
+  ```
+  Look for `Silicon Labs CP210x USB to UART Bridge (COMx)` or `USB-SERIAL CH340 (COMx)`.
+- **Using Device Manager**:
+  Open `devmgmt.msc` → Expand **Ports (COM & LPT)** → note the COM port number (e.g. `COM9`).
+
+---
+
+## 6. Backend Configuration
+
+The Python backend connects to the USB serial stream automatically. Configuration can be customized via `.env` or system environment variables:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `SERIAL_ENABLED` | `true` | Enable or disable USB serial ingestion worker |
+| `SERIAL_PORT` | `COM9` | Target serial port on Windows (e.g. `COM9`, `COM3`, or `/dev/ttyUSB0` on Linux) |
+| `SERIAL_BAUD_RATE` | `115200` | Baud rate matching the ESP32 firmware |
+| `SERIAL_STATION_OWNER_USERNAME` | `operator` | Station owner account for hardware readings (preserves multi-user isolation) |
+| `SERIAL_STATION_OWNER_ID` | `None` | Optional explicit user ID for station owner |
+
+---
+
+## 7. Troubleshooting
+
+- **`USB Port Busy`**:
+  Another application is holding the COM port open. Close the Arduino IDE Serial Monitor, PuTTY, or any other serial terminal.
+- **`USB Disconnected`**:
+  Check that the micro-USB cable is securely connected and provides data (some cheap cables are charge-only). Reconnect the cable; the backend automatically re-polls and resumes streaming within 2 seconds without requiring an application restart.
+- **`Stale Data` on Dashboard**:
+  If the ESP32 is unplugged or powered down, existing dashboard tiles will age naturally and transition to an amber `Stale Data` badge after 15 minutes.
+
+---
+
+## 8. Rollback to Wi-Fi Telemetry
+
+If you ever wish to revert to the original Wi-Fi / SoftAP captive portal architecture:
+1. The original Wi-Fi sketch is preserved in [`firmware/greenhouse_esp32/greenhouse_esp32_wifi_legacy.ino.bak`](greenhouse_esp32/greenhouse_esp32_wifi_legacy.ino.bak).
+2. Copy `greenhouse_esp32_wifi_legacy.ino.bak` back to `greenhouse_esp32.ino`.
+3. Set `SERIAL_ENABLED=false` in `.env`.
+4. Upload the sketch to the ESP32 in Arduino IDE.
