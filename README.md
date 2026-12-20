@@ -373,10 +373,3 @@ MIT — see [LICENSE](LICENSE).
 ## Why this project (for recruiters)
 
 This repository is a complete, runnable engineering artifact rather than a tutorial walk-through. Every visible piece — REST contract, WebSocket protocol, simulator behaviour, tests, Docker stack, documentation — was specified, implemented, and verified in sequence with phase-gated quality checks. The testing report contains the actual commands and outputs from each phase, so the green badges above are claims I can defend, not decoration.
-
-What it shows about the way I work:
-- I write requirements before code.
-- I write tests alongside features and refuse to declare something "done" without running the tests.
-- I keep cybersecurity considerations on the same level as feature work (CORS, rate limiting, role-based access control, password hashing, secret-free defaults, audit triage).
-- I write honest documentation: the Docker section explicitly notes runtime verification is pending rather than fabricating screenshots.
-- I leave a clean engineering trail (changelog, testing report) so a code reviewer can audit the project without needing to talk to me first.
